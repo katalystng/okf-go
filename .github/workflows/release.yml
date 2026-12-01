@@ -4,8 +4,16 @@
 # GITHUB_TOKEN triggers no workflows. The App's client id is the variable RELEASE_APP_CLIENT_ID,
 # and its private key is the secret RELEASE_APP_PRIVATE_KEY.
 #
-# When release-please cuts a release, GoReleaser builds the binaries at that tag and attaches them
-# to the release, as .goreleaser.yaml sets out.
+# When release-please cuts a release, GoReleaser builds the binaries at that tag, attaches them to
+# the release, and writes the okf-go cask to the tap katalystng/homebrew-public, as
+# .goreleaser.yaml sets out. The tap has its own GitHub App, installed on the tap alone, so a
+# repository publishes there only when it holds that App's key: the variable
+# HOMEBREW_PUBLIC_APP_CLIENT_ID and the secret HOMEBREW_PUBLIC_APP_PRIVATE_KEY.
+#
+# Signing is off until five secrets are set, and then GoReleaser signs and notarizes the macOS
+# binaries: MACOS_SIGN_P12 and MACOS_NOTARY_KEY hold the base64 of the Developer ID .p12 and the
+# App Store Connect .p8, beside MACOS_SIGN_PASSWORD, MACOS_NOTARY_KEY_ID, and
+# MACOS_NOTARY_ISSUER_ID.
 name: Release
 
 on:
@@ -43,7 +51,39 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+      MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+      MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+      MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+      MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
     steps:
+      # The signing secrets are set together or left empty together. A partial set would fail
+      # partway through signing, or publish unsigned binaries from a repository meant to sign.
+      - name: Check the signing secrets
+        run: |
+          set=0
+          empty=""
+          for name in MACOS_SIGN_P12 MACOS_SIGN_PASSWORD MACOS_NOTARY_KEY MACOS_NOTARY_KEY_ID MACOS_NOTARY_ISSUER_ID; do
+            if [ -n "${!name}" ]; then
+              set=$((set + 1))
+            else
+              empty="$empty $name"
+            fi
+          done
+          if [ "$set" -eq 0 ]; then
+            echo "::notice::no signing secrets are set, so the macOS binaries are unsigned"
+          elif [ -n "$empty" ]; then
+            echo "::error::these signing secrets are empty:$empty"
+            exit 1
+          fi
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: tap-token
+        with:
+          client-id: ${{ vars.HOMEBREW_PUBLIC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_PUBLIC_APP_PRIVATE_KEY }}
+          repositories: homebrew-public
+          permission-contents: write
       # GoReleaser reads the full history and the tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,3 +100,4 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAP_GITHUB_TOKEN: ${{ steps.tap-token.outputs.token }}

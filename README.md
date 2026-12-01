@@ -17,7 +17,14 @@ go tool okf-go check docs
 go tool okf-go viz docs
 ```
 
-Or install the binary:
+Or install the binary with Homebrew, from Katalyst's public tap:
+
+```sh
+brew tap katalystng/public
+brew install okf-go
+```
+
+Each [release](https://github.com/katalystng/okf-go/releases) also carries archives for macOS and Linux on amd64 and arm64, with a checksums file. With a Go toolchain, `go install` builds it:
 
 ```sh
 go install github.com/katalystng/okf-go/cmd/okf-go@latest
