@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "check"
-description: "The requirements for okf check: what a bundle is checked for and how a finding fails a run."
+description: "The requirements for okf-go check: what a bundle is checked for and how a finding fails a run."
 tags:
   - check
 sources:
@@ -23,7 +23,7 @@ Rests on [the intent](../intent/okf-go.md).
 paths:
   - bundle/**
   - check/**
-  - cmd/okf/**
+  - cmd/okf-go/**
 ```
 
 ## Requirements

@@ -1,7 +1,7 @@
-// Command okf works with Open Knowledge Format (OKF) v0.2 bundles.
+// Command okf-go works with Open Knowledge Format (OKF) v0.2 bundles.
 //
-//	okf check [-strict] <bundle>
-//	okf viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
+//	okf-go check [-strict] <bundle>
+//	okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 //
 // check reports conformance errors and guidance warnings, and exits 1 on an error, or on a warning
 // with -strict. viz writes the bundle's graph page, by default to viz.html in the bundle; with
@@ -24,8 +24,8 @@ import (
 )
 
 const usage = `usage:
-  okf check [-strict] <bundle>
-  okf viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
+  okf-go check [-strict] <bundle>
+  okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 `
 
 // errFailed marks a run that reported its own failure and needs no further message.
@@ -38,7 +38,7 @@ func main() {
 	case errors.Is(err, errFailed):
 		os.Exit(1)
 	default:
-		fmt.Fprintln(os.Stderr, "okf:", err)
+		fmt.Fprintln(os.Stderr, "okf-go:", err)
 		os.Exit(2)
 	}
 }
@@ -124,7 +124,7 @@ func runViz(args []string, stdout io.Writer) error {
 	if *verify {
 		current, err := os.ReadFile(*out)
 		if err != nil || !bytes.Equal(current, page) {
-			fmt.Fprintf(stdout, "%s is out of date; run okf viz to regenerate it\n", *out)
+			fmt.Fprintf(stdout, "%s is out of date; run okf-go viz to regenerate it\n", *out)
 			return errFailed
 		}
 		return nil
