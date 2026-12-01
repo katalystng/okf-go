@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "viz"
-description: "The requirements for okf viz: the page a bundle renders as, and how a committed page stays current."
+description: "The requirements for okf-go viz: the page a bundle renders as, and how a committed page stays current."
 tags:
   - viz
 sources:
@@ -22,7 +22,7 @@ Rests on [the intent](../intent/okf-go.md).
 ```yaml
 paths:
   - viz/**
-  - cmd/okf/**
+  - cmd/okf-go/**
 ```
 
 ## Requirements
@@ -33,4 +33,4 @@ paths:
 - Fields beyond OKF: a concept whose frontmatter holds `summary` or `attribution` shows it in the detail pane.
 - Sources: a `sources` entry whose resource names a concept opens that concept from the detail pane.
 - Stability: the page depends on the bundle alone. Staleness, which depends on the time of viewing, is computed in the page.
-- Currency: `okf viz -check` writes nothing and exits 1 when the page on disk differs from a fresh render, so a repository can commit its page and check it.
+- Currency: `okf-go viz -check` writes nothing and exits 1 when the page on disk differs from a fresh render, so a repository can commit its page and check it.

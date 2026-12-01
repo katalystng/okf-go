@@ -1,7 +1,7 @@
 ---
 type: Product Documentation
 title: "Usage"
-description: "How to install okf, run its commands, and wire them into a repository."
+description: "How to install okf-go, run its commands, and wire them into a repository."
 tags:
   - usage
 sources:
@@ -20,23 +20,23 @@ The commands implement [check](../spec/check.md) and [viz](../spec/viz.md).
 
 ## Install as a Go tool
 
-A Go module pins okf with the `tool` directive, so the version sits in `go.mod` and Dependabot proposes bumps:
+A Go module pins okf-go with the `tool` directive, so the version sits in `go.mod` and Dependabot proposes bumps:
 
 ```sh
-go get -tool github.com/katalystng/okf-go/cmd/okf@latest
-go tool okf check docs
+go get -tool github.com/katalystng/okf-go/cmd/okf-go@latest
+go tool okf-go check docs
 ```
 
 ## check
 
 ```sh
-okf check [-strict] <bundle>
+okf-go check [-strict] <bundle>
 ```
 
 ## viz
 
 ```sh
-okf viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
+okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 
 The page defaults to `<bundle>/viz.html`. The name defaults to the bundle folder's name, or to its parent's name when the folder is `docs`.
@@ -47,11 +47,11 @@ A Makefile target regenerates the page, and the verify target checks both the bu
 
 ```make
 docs-viz:
-	go tool okf viz -layers intent,spec,decisions,product docs
+	go tool okf-go viz -layers intent,spec,decisions,product docs
 
 verify-docs:
-	go tool okf check docs
-	go tool okf viz -check -layers intent,spec,decisions,product docs
+	go tool okf-go check docs
+	go tool okf-go viz -check -layers intent,spec,decisions,product docs
 ```
 
 ## The viewer
