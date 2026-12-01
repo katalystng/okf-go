@@ -36,7 +36,7 @@ brew tap katalystng/public
 brew install okf-go
 ```
 
-The macOS binaries are signed and notarized. Each GitHub release also carries archives for macOS and Linux on amd64 and arm64, with a checksums file.
+Each GitHub release also carries archives for macOS and Linux on amd64 and arm64, with a checksums file.
 
 ## check
 

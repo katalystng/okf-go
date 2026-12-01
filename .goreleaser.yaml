@@ -2,10 +2,13 @@
 # tag's GitHub release. release-please owns the release and its notes, so the changelog is off here
 # and an existing release keeps the notes it has.
 #
-# The macOS binaries are signed with a Developer ID certificate and notarized by Apple, and the
-# release writes the okf-go cask to the tap katalystng/homebrew-public. The release workflow
-# supplies the MACOS_* values and TAP_GITHUB_TOKEN, and fails a release that lacks them. A local
-# snapshot build runs without them and leaves the binaries unsigned.
+# The release writes the okf-go cask to the tap katalystng/homebrew-public, with TAP_GITHUB_TOKEN
+# from the release workflow.
+#
+# The macOS binaries are unsigned until the repository holds the MACOS_* signing secrets. With the
+# secrets set, the notarize step signs the binaries with a Developer ID certificate and has Apple
+# notarize them. Until then the cask's post-install hook clears the quarantine attribute, so
+# Gatekeeper runs the unsigned binary. The hook goes when signing is on.
 version: 2
 
 project_name: okf-go
@@ -63,6 +66,12 @@ homebrew_casks:
     homepage: https://github.com/katalystng/okf-go
     description: Check and visualize Open Knowledge Format (OKF) bundles kept as in-repo docs
     commit_msg_template: "chore: update {{ .ProjectName }} to {{ .Tag }}"
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/okf-go"]
+          end
 
 changelog:
   disable: true
