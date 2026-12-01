@@ -39,10 +39,17 @@ brew install okf-go
 
 `brew trust` is a one-time step: Homebrew loads packages from a tap outside its own only after the tap is trusted.
 
-On Linux, each GitHub release carries an RPM and a DEB package for amd64 and arm64, which install from the downloaded file:
+On Linux, each GitHub release carries an RPM and a DEB package for amd64 and arm64, which install from the downloaded file.
+
+On RHEL, Fedora, and other RPM-based systems:
 
 ```sh
 sudo dnf install ./okf-go_*_linux_amd64.rpm
+```
+
+On Debian, Ubuntu, and other DEB-based systems:
+
+```sh
 sudo apt install ./okf-go_*_linux_amd64.deb
 ```
 
