@@ -1,3 +1,32 @@
+# Local-only reference material
+local-only/
+
+# OS
+.DS_Store
+**/.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Environment
+.envrc
+.env
+.env.*
+
+# Scratch Space
+.scratch/
+
+# Claude Code
+.claude/*
+!.claude/rules/
+# Plugin-synced rule projections (server is the source of truth)
+.claude/rules/.plugins/
+!.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
+.claude/hooks/error.log
+.claude/settings.local.json
+.claude/*.bak
+
+# Go: the make build output and the GoReleaser output
 /bin/
 /dist/
-.DS_Store
