@@ -1,0 +1,41 @@
+# GoReleaser builds the okf-go binaries for a tag that release-please cut and attaches them to that
+# tag's GitHub release. release-please owns the release and its notes, so the changelog is off here
+# and an existing release keeps the notes it has.
+version: 2
+
+project_name: okf-go
+
+builds:
+  - id: okf-go
+    main: ./cmd/okf-go
+    binary: okf-go
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats:
+      - tar.gz
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
