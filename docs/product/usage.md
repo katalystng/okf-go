@@ -33,8 +33,11 @@ Homebrew installs the latest release from Katalyst's public tap, and `brew upgra
 
 ```sh
 brew tap katalystng/public
+brew trust katalystng/public
 brew install okf-go
 ```
+
+`brew trust` is a one-time step: Homebrew loads packages from a tap outside its own only after the tap is trusted.
 
 Each GitHub release also carries archives for macOS and Linux on amd64 and arm64, with a checksums file.
 
