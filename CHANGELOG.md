@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/katalystng/okf-go/compare/v0.3.0...v0.4.0) (2026-12-01)
+
+
+### Features
+
+* publish RPM and DEB packages with each release ([#17](https://github.com/katalystng/okf-go/issues/17)) ([0832ce1](https://github.com/katalystng/okf-go/commit/0832ce1e46ecb827ae7eb03812cf0ad229d0d1d1))
+
 ## [0.3.0](https://github.com/katalystng/okf-go/compare/v0.2.1...v0.3.0) (2026-12-01)
 
 
