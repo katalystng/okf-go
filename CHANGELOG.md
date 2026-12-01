@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/katalystng/okf-go/compare/v0.2.1...v0.3.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* the install path is `github.com/katalystng/okf-go/cmd/okf-go` and the command is `okf-go`. A module that pins the tool re-runs `go get -tool` with the new path and calls `go tool okf-go`.
+
+### Features
+
+* publish a Homebrew cask with each release ([#14](https://github.com/katalystng/okf-go/issues/14)) ([38f1dc2](https://github.com/katalystng/okf-go/commit/38f1dc281002314368835fd66b1a526ad16f3ac8))
+* publish release binaries with GoReleaser ([#13](https://github.com/katalystng/okf-go/issues/13)) ([05cbae7](https://github.com/katalystng/okf-go/commit/05cbae76fd0d5418b8644fbc109bc9158cafe195))
+* rename the command to okf-go ([#11](https://github.com/katalystng/okf-go/issues/11)) ([0881999](https://github.com/katalystng/okf-go/commit/08819991229d5e5b8de10fa38c2281e0ca8e1696))
+
 ## [0.2.1](https://github.com/katalystng/okf-go/compare/v0.2.0...v0.2.1) (2026-11-09)
 
 
