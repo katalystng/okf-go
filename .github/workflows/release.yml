@@ -6,8 +6,10 @@
 #
 # When release-please cuts a release, GoReleaser builds the binaries at that tag, signs and
 # notarizes the macOS ones, attaches them to the release, and writes the okf-go cask to the tap
-# katalystng/homebrew-public, as .goreleaser.yaml sets out. The same App mints a second token for
-# the tap alone. Signing reads five secrets: MACOS_SIGN_P12 and MACOS_NOTARY_KEY hold the base64 of
+# katalystng/homebrew-public, as .goreleaser.yaml sets out. The tap has its own GitHub App,
+# installed on the tap alone, so a repository publishes there only when it holds that App's key:
+# the variable HOMEBREW_PUBLIC_APP_CLIENT_ID and the secret HOMEBREW_PUBLIC_APP_PRIVATE_KEY.
+# Signing reads five secrets: MACOS_SIGN_P12 and MACOS_NOTARY_KEY hold the base64 of
 # the Developer ID .p12 and the App Store Connect .p8, beside MACOS_SIGN_PASSWORD,
 # MACOS_NOTARY_KEY_ID, and MACOS_NOTARY_ISSUER_ID.
 name: Release
@@ -66,8 +68,8 @@ jobs:
       - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         id: tap-token
         with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.HOMEBREW_PUBLIC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_PUBLIC_APP_PRIVATE_KEY }}
           repositories: homebrew-public
           permission-contents: write
       # GoReleaser reads the full history and the tags.
