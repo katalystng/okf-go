@@ -1,6 +1,11 @@
 # GoReleaser builds the okf-go binaries for a tag that release-please cut and attaches them to that
 # tag's GitHub release. release-please owns the release and its notes, so the changelog is off here
 # and an existing release keeps the notes it has.
+#
+# The macOS binaries are signed with a Developer ID certificate and notarized by Apple, and the
+# release writes the okf-go cask to the tap katalystng/homebrew-public. The release workflow
+# supplies the MACOS_* values and TAP_GITHUB_TOKEN, and fails a release that lacks them. A local
+# snapshot build runs without them and leaves the binaries unsigned.
 version: 2
 
 project_name: okf-go
@@ -31,8 +36,33 @@ archives:
       - NOTICE
       - README.md
 
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+        timeout: 20m
+
 checksum:
   name_template: checksums.txt
+
+homebrew_casks:
+  - name: okf-go
+    binaries:
+      - okf-go
+    repository:
+      owner: katalystng
+      name: homebrew-public
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/katalystng/okf-go
+    description: Check and visualize Open Knowledge Format (OKF) bundles kept as in-repo docs
+    commit_msg_template: "chore: update {{ .ProjectName }} to {{ .Tag }}"
 
 changelog:
   disable: true

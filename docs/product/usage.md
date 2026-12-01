@@ -27,6 +27,17 @@ go get -tool github.com/katalystng/okf-go/cmd/okf-go@latest
 go tool okf-go check docs
 ```
 
+## Install the binary
+
+Homebrew installs the latest release from Katalyst's public tap, and `brew upgrade` follows new releases:
+
+```sh
+brew tap katalystng/public
+brew install okf-go
+```
+
+The macOS binaries are signed and notarized. Each GitHub release also carries archives for macOS and Linux on amd64 and arm64, with a checksums file.
+
 ## check
 
 ```sh
