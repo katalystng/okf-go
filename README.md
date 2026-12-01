@@ -27,7 +27,16 @@ brew install okf-go
 
 `brew trust` is a one-time step: Homebrew loads packages from a tap outside its own only after the tap is trusted.
 
-Each [release](https://github.com/katalystng/okf-go/releases) also carries archives for macOS and Linux on amd64 and arm64, with a checksums file. With a Go toolchain, `go install` builds it:
+On Linux, each [release](https://github.com/katalystng/okf-go/releases) carries an RPM and a DEB package for amd64 and arm64. Download the one for your system and install the file:
+
+```sh
+sudo dnf install ./okf-go_*_linux_amd64.rpm
+sudo apt install ./okf-go_*_linux_amd64.deb
+```
+
+A package installs `/usr/bin/okf-go`. A new release is a new download, since the packages come from the release page and no package repository serves them.
+
+Each release also carries tar.gz archives for macOS and Linux on amd64 and arm64, with a checksums file that covers every download. With a Go toolchain, `go install` builds it:
 
 ```sh
 go install github.com/katalystng/okf-go/cmd/okf-go@latest
