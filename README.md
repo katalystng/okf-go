@@ -2,39 +2,39 @@
 
 Tools for [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (OKF) v0.2 bundles: markdown docs with YAML frontmatter, kept in a repository.
 
-- `okf check` checks a bundle for conformance and for the specification's guidance: frontmatter, links, index files, and the trust and lifecycle fields.
-- `okf viz` renders a bundle as one HTML page with a graph of its concepts and a detail pane, colored by top-level folder.
+- `okf-go check` checks a bundle for conformance and for the specification's guidance: frontmatter, links, index files, and the trust and lifecycle fields.
+- `okf-go viz` renders a bundle as one HTML page with a graph of its concepts and a detail pane, colored by top-level folder.
 
-![okf viz rendering this repository's own docs bundle: four concepts colored by layer, with the intent selected in the detail pane](assets/viz.png)
+![okf-go viz rendering this repository's own docs bundle: four concepts colored by layer, with the intent selected in the detail pane](assets/viz.png)
 
 ## Install
 
 Pin it as a Go tool in the module that holds the bundle:
 
 ```sh
-go get -tool github.com/katalystng/okf-go/cmd/okf@latest
-go tool okf check docs
-go tool okf viz docs
+go get -tool github.com/katalystng/okf-go/cmd/okf-go@latest
+go tool okf-go check docs
+go tool okf-go viz docs
 ```
 
 Or install the binary:
 
 ```sh
-go install github.com/katalystng/okf-go/cmd/okf@latest
+go install github.com/katalystng/okf-go/cmd/okf-go@latest
 ```
 
 ## Usage
 
 ```sh
-okf check [-strict] <bundle>
-okf viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
+okf-go check [-strict] <bundle>
+okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 
-`okf viz -check` writes nothing and fails when the committed page differs from a fresh render, so CI can keep the page current. See [docs/product/usage.md](docs/product/usage.md) for wiring both into a Makefile.
+`okf-go viz -check` writes nothing and fails when the committed page differs from a fresh render, so CI can keep the page current. See [docs/product/usage.md](docs/product/usage.md) for wiring both into a Makefile.
 
 ## Docs
 
-`docs/` is this project's own OKF bundle, and CI checks it with `okf check -strict`. [docs/viz.html](docs/viz.html) is its graph.
+`docs/` is this project's own OKF bundle, and CI checks it with `okf-go check -strict`. [docs/viz.html](docs/viz.html) is its graph.
 
 ## License
 
