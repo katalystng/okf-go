@@ -52,7 +52,7 @@ go install github.com/katalystng/okf-go/cmd/okf-go@latest
 ## Usage
 
 ```sh
-okf-go check [-strict] <bundle>
+okf-go check [-strict] [-skip-links types] <bundle>
 okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 

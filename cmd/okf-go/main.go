@@ -1,6 +1,6 @@
 // Command okf-go works with Open Knowledge Format (OKF) v0.2 bundles.
 //
-//	okf-go check [-strict] <bundle>
+//	okf-go check [-strict] [-skip-links types] <bundle>
 //	okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 //
 // check reports conformance errors and guidance warnings, and exits 1 on an error, or on a warning
@@ -24,7 +24,7 @@ import (
 )
 
 const usage = `usage:
-  okf-go check [-strict] <bundle>
+  okf-go check [-strict] [-skip-links types] <bundle>
   okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 `
 
@@ -64,6 +64,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 func runCheck(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	strict := fs.Bool("strict", false, "fail on a warning too")
+	skipLinks := fs.String("skip-links", strings.Join(check.DefaultSkipLinkTypes, ","),
+		"the concept types whose links are not checked, comma-separated; empty checks every link")
 	root, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -72,7 +74,7 @@ func runCheck(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	findings := check.Run(b)
+	findings := check.RunWith(b, check.Options{SkipLinkTypes: splitList(*skipLinks)})
 	errs, warns := 0, 0
 	for _, f := range findings {
 		fmt.Fprintln(stdout, f)
@@ -145,4 +147,15 @@ func parse(fs *flag.FlagSet, args []string) (string, error) {
 		return "", errors.New("name one bundle directory")
 	}
 	return fs.Arg(0), nil
+}
+
+// splitList splits a comma-separated flag value into its trimmed, non-empty items.
+func splitList(v string) []string {
+	var items []string
+	for _, item := range strings.Split(v, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
 }

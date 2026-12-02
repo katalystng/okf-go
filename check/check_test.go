@@ -1,6 +1,8 @@
 package check
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -34,5 +36,34 @@ func TestRunChecksOwnDocs(t *testing.T) {
 	}
 	for _, f := range Run(b) {
 		t.Error(f)
+	}
+}
+
+func TestRunSkipsLinksOfVerbatimRecords(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, body string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("index.md", "---\nokf_version: \"0.2\"\n---\n\n# root\n\n* [External](external/index.md) - Records.\n")
+	write("external/index.md", "# External\n\n* [Page](page.md) - A vendor page.\n")
+	write("external/page.md", "---\ntype: External record\nstatus: stable\ndescription: \"A vendor page.\"\n"+
+		"attribution:\n  derivation: quoted\n  authors:\n    - \"vendor:Example\"\n---\n\nSee [the guide](../guide/start.html).\n")
+	b, err := bundle.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs := Run(b); len(fs) != 0 {
+		t.Errorf("default options: findings %q, want none", fs)
+	}
+	fs := RunWith(b, Options{})
+	want := "external/page.md:11: warning: the link to ../guide/start.html resolves to no file"
+	if len(fs) != 1 || fs[0].String() != want {
+		t.Errorf("no skipped types: findings %q, want [%q]", fs, want)
 	}
 }
