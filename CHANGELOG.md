@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/katalystng/okf-go/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **check:** skip the links of verbatim records, by type ([#19](https://github.com/katalystng/okf-go/issues/19)) ([f27f850](https://github.com/katalystng/okf-go/commit/f27f850bd175a812ac16338993e49ff8c64c0a74))
+
 ## [0.4.0](https://github.com/katalystng/okf-go/compare/v0.3.0...v0.4.0) (2026-12-01)
 
 
