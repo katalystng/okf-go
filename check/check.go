@@ -58,8 +58,25 @@ var (
 	indexItemRE = regexp.MustCompile(`^\s*[*-]\s+\[[^\]]*\]\(([^)\s]+)\)\s*(?:-\s*(.*))?$`)
 )
 
-// Run checks the bundle and returns its findings, sorted by path and line.
+// DefaultSkipLinkTypes names the concept types whose links Run leaves unchecked. A verbatim copy of
+// a third-party page keeps that page's links, which point into the source site, and the copy is never
+// edited to fix them.
+var DefaultSkipLinkTypes = []string{"External record"}
+
+// Options tunes a check.
+type Options struct {
+	// SkipLinkTypes names the concept types whose links are not checked. An empty list checks every
+	// link.
+	SkipLinkTypes []string
+}
+
+// Run checks the bundle with the default options and returns its findings, sorted by path and line.
 func Run(b *bundle.Bundle) []Finding {
+	return RunWith(b, Options{SkipLinkTypes: DefaultSkipLinkTypes})
+}
+
+// RunWith checks the bundle with the given options and returns its findings, sorted by path and line.
+func RunWith(b *bundle.Bundle, opts Options) []Finding {
 	var fs []Finding
 	add := func(sev Severity, p string, line int, format string, args ...any) {
 		fs = append(fs, Finding{Severity: sev, Path: p, Line: line, Message: fmt.Sprintf(format, args...)})
@@ -78,6 +95,9 @@ func Run(b *bundle.Bundle) []Finding {
 		checkLog(d, add)
 	}
 	for _, d := range allDocs(b) {
+		if d.HasFrontmatter && slices.Contains(opts.SkipLinkTypes, strings.TrimSpace(d.String("type"))) {
+			continue
+		}
 		checkLinks(b, d, add)
 	}
 

@@ -60,8 +60,13 @@ Each release also carries tar.gz archives for macOS and Linux on amd64 and arm64
 ## check
 
 ```sh
-okf-go check [-strict] <bundle>
+okf-go check [-strict] [-skip-links types] <bundle>
 ```
+
+`-strict` fails on a warning as well as an error. `-skip-links` names the concept types whose links are
+not checked, comma-separated, and defaults to `External record`. A verbatim copy of a third-party page
+keeps that page's links, which point into the source site, so the check leaves them alone. An empty
+value, `-skip-links ""`, checks every link.
 
 ## viz
 
