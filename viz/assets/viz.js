@@ -349,19 +349,18 @@
   if (typeof mermaid !== "undefined") {
     mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "default" });
   }
-  let diagramCount = 0;
   async function renderDiagrams(root) {
     if (typeof mermaid === "undefined") return;
     for (const code of root.querySelectorAll("pre > code.language-mermaid")) {
-      const id = `okf-diagram-${diagramCount++}`;
+      const pre = code.parentElement;
+      const figure = document.createElement("div");
+      figure.className = "diagram";
+      figure.textContent = code.textContent;
+      pre.replaceWith(figure);
       try {
-        const { svg } = await mermaid.render(id, code.textContent);
-        const figure = document.createElement("div");
-        figure.className = "diagram";
-        figure.innerHTML = svg;
-        code.parentElement.replaceWith(figure);
+        await mermaid.run({ nodes: [figure] });
       } catch (err) {
-        document.getElementById("d" + id)?.remove();
+        figure.replaceWith(pre);
       }
     }
   }
