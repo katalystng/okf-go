@@ -150,6 +150,8 @@ hr { border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }
   font-size: 12px;
 }
 #detail-body pre code { background: transparent; color: inherit; padding: 0; }
+#detail-body .diagram { margin: 8px 0; overflow-x: auto; }
+#detail-body .diagram svg { max-width: 100%; height: auto; }
 #detail-body ul, #detail-body ol { padding-left: 22px; margin: 6px 0; }
 #detail-body li { margin: 2px 0; }
 #detail-body table { border-collapse: collapse; margin: 8px 0; }

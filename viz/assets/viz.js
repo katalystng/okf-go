@@ -2,7 +2,7 @@
 // Changes: staleness is computed when the page is viewed, so a committed page stays the same across
 // days; relative and bundle-relative links both open their concept; a source that names a concept
 // draws a dashed edge and opens that concept; nodes take their layer's color, with a legend;
-// summary and attribution show when present.
+// summary and attribution show when present; mermaid code blocks render as diagrams.
 (function () {
   const bundle = window.BUNDLE;
   const now = Date.now();
@@ -316,6 +316,7 @@
     const bodyEl = document.getElementById("detail-body");
     bodyEl.innerHTML = html;
     rewriteInternalLinks(bodyEl, conceptId);
+    renderDiagrams(bodyEl);
 
     const bl = backlinks[conceptId] || [];
     const blSection = document.getElementById("detail-backlinks");
@@ -341,6 +342,28 @@
     }
 
     if (focus) cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.0) }, { duration: 200 });
+  }
+
+  // renderDiagrams replaces each mermaid code block in root with its diagram. A block that fails to
+  // parse keeps its source, so the reader still sees what the author wrote.
+  if (typeof mermaid !== "undefined") {
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "default" });
+  }
+  let diagramCount = 0;
+  async function renderDiagrams(root) {
+    if (typeof mermaid === "undefined") return;
+    for (const code of root.querySelectorAll("pre > code.language-mermaid")) {
+      const id = `okf-diagram-${diagramCount++}`;
+      try {
+        const { svg } = await mermaid.render(id, code.textContent);
+        const figure = document.createElement("div");
+        figure.className = "diagram";
+        figure.innerHTML = svg;
+        code.parentElement.replaceWith(figure);
+      } catch (err) {
+        document.getElementById("d" + id)?.remove();
+      }
+    }
   }
 
   function makeBadge(text, cls) {
