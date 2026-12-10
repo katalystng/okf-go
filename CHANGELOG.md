@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/katalystng/okf-go/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* **viz:** render mermaid code blocks as diagrams ([#24](https://github.com/katalystng/okf-go/issues/24)) ([f3d60f1](https://github.com/katalystng/okf-go/commit/f3d60f108b9f333fdcb4c0fd75da483c524564fc))
+
 ## [0.5.0](https://github.com/katalystng/okf-go/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
