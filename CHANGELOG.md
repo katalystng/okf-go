@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/katalystng/okf-go/compare/v0.8.0...v0.8.1) (2026-12-14)
+
+
+### Dependencies
+
+* bump go.yaml.in/yaml/v3 from 3.0.5 to 3.0.6 ([#39](https://github.com/katalystng/okf-go/issues/39)) ([b63f3eb](https://github.com/katalystng/okf-go/commit/b63f3eb4294dd91e0aa28bd42b37f0f86172fb34))
+
 ## [0.8.0](https://github.com/katalystng/okf-go/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
