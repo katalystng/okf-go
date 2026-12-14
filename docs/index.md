@@ -1,5 +1,7 @@
 ---
-okf_version: "0.2"
+okf_version: "0.3"
+title: "okf-go"
+description: "The intent, specifications, and product docs of okf-go, the tool that checks and renders OKF bundles. Use it for what okf-go does and why."
 ---
 
 # okf-go

@@ -68,6 +68,12 @@ not checked, comma-separated, and defaults to `External record`. A verbatim copy
 keeps that page's links, which point into the source site, so the check leaves them alone. An empty
 value, `-skip-links ""`, checks every link.
 
+An error means the bundle fails OKF v0.3 conformance: frontmatter that does not parse, or a reserved
+`index.md` or `log.md` that breaks its rules. Everything else is a warning, such as a broken link, a
+`README.md` without frontmatter, which is no concept, or a timestamp in neither RFC 3339 form. A bundle that declares `okf_version: "0.2"`, or no version, still resolves a bare path
+field such as `resource: intent/okf-go.md` from the bundle root; under `"0.3"` it resolves from the
+file's folder, so write it with a leading `/`.
+
 ## viz
 
 ```sh

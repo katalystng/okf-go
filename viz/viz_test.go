@@ -18,7 +18,7 @@ func TestRenderDrawsLinksAndSources(t *testing.T) {
 	for _, e := range g.Edges {
 		edges = append(edges, e.Data["id"].(string)+"/"+e.Data["kind"].(string))
 	}
-	want := "product/engine__spec/sessions/link spec/sessions__intent/link"
+	want := "product/engine__spec/sessions/link product/orphan__product/engine/path spec/sessions__intent/link"
 	if got := strings.Join(edges, " "); got != want {
 		t.Errorf("edges = %s, want %s", got, want)
 	}
