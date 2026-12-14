@@ -2,7 +2,7 @@
 type: Product Documentation
 title: "Command line"
 description: "Reference for what every okf-go command shares: the invocation, flag order, help, exit statuses, the files a command reads, the signals of a concept, and what the build leaves out."
-summary: "okf-go takes a command, its flags, and a bundle directory, in that order. It exits 0 on success, 1 when a check fails, and 2 on a usage error. It reads every Markdown file below the bundle, and each concept carries a trust tier, a status, and a freshness."
+summary: "okf-go takes a command, then a bundle directory and its flags in any order. It exits 0 on success, 1 when a check fails, and 2 on a usage error. It reads every Markdown file below the bundle, and each concept carries a trust tier, a status, and a freshness."
 tags:
   - reference
   - cli
@@ -42,10 +42,11 @@ The bundle is a directory, such as `docs`. A relative path resolves from the wor
 
 ## Flag order
 
-Flags come before the bundle. Parsing stops at the first argument that is no flag, and that argument is the bundle.
+A flag can stand before or after the bundle, and for `search` after the query too. `okf-go check docs -strict` and `okf-go check -strict docs` run the same check.
 
-- For `check`, `scan`, `mcp`, and `viz`, an argument after the bundle stops the run with `okf-go: name one bundle directory` and exit status 2.
-- For `search`, every argument after the bundle is a word of the query. A flag written there becomes a query word.
+- `check`, `scan`, `mcp`, and `viz` take one argument that is no flag, the bundle. A second one stops the run with `okf-go: name one bundle directory` and exit status 2.
+- `search` takes the bundle, then the words of the query. `okf-go search docs restart -limit 1` searches for `restart` and shows one hit.
+- `--` ends the flags, and every argument after it is no flag. `okf-go search docs -- -limit` searches for the word `limit`. A flag whose value is `--` takes it after `=`, as `-grep=--`.
 
 A flag takes one dash or two, as `-json` or `--json`. A flag with a value takes it as the next argument or after `=`, as `-limit 3` or `-limit=3`.
 
@@ -63,7 +64,19 @@ usage:
   okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 
-`okf-go <command> -h` prints that command's flags with their defaults to standard error, then `okf-go: flag: help requested`, and exits 2.
+`okf-go <command> -h` prints that command's usage line and its flags with their defaults to standard output and exits 0:
+
+```text
+$ okf-go check -h
+usage:
+  okf-go check [-strict] [-skip-links types] <bundle>
+  -skip-links string
+    	the concept types whose links are not checked, comma-separated; empty checks every link (default "External record")
+  -strict
+    	fail on a warning too
+```
+
+An unknown flag or a flag value the command cannot parse prints the same help to standard error, then a line that starts with `okf-go:` and names the flag, and exits 2.
 
 ## Exit statuses
 

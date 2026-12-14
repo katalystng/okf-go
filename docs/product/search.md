@@ -23,7 +23,7 @@ okf-go search [-limit n] [-type t] [-tag t] [-current] [-stale] [-deprecated] [-
 
 search ranks the concepts of a bundle for a query, best first. The requirements are in [the search spec](../spec/search.md). The search tool of [okf-go mcp](mcp.md) runs the same engine.
 
-Every argument after the bundle is a word of the query, so the flags come before the bundle. `okf-go search docs restart -limit 1` searches for the three words `restart`, `limit`, and `1`.
+Every argument after the bundle that is no flag is a word of the query, and a flag can stand anywhere among them. `okf-go search docs restart -limit 1` searches for `restart` and shows one hit. `--` ends the flags, so `okf-go search docs -- -limit` searches for the word `limit`.
 
 ## Query
 

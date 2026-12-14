@@ -63,31 +63,37 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprint(stderr, usage)
 		return errors.New("name a command")
 	}
+	var err error
 	switch args[0] {
 	case "check":
-		return runCheck(args[1:], stdout)
+		err = runCheck(args[1:], stdout, stderr)
 	case "scan":
-		return runScan(args[1:], stdout, time.Now())
+		err = runScan(args[1:], stdout, stderr, time.Now())
 	case "search":
-		return runSearch(args[1:], stdout, time.Now())
+		err = runSearch(args[1:], stdout, stderr, time.Now())
 	case "mcp":
-		return runMCP(args[1:])
+		err = runMCP(args[1:], stdout, stderr)
 	case "viz":
-		return runViz(args[1:], stdout)
+		err = runViz(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
+	default:
+		fmt.Fprint(stderr, usage)
+		return fmt.Errorf("unknown command %q", args[0])
 	}
-	fmt.Fprint(stderr, usage)
-	return fmt.Errorf("unknown command %q", args[0])
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	return err
 }
 
-func runCheck(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+func runCheck(args []string, stdout, stderr io.Writer) error {
+	fs := newFlagSet("check")
 	strict := fs.Bool("strict", false, "fail on a warning too")
 	skipLinks := fs.String("skip-links", strings.Join(check.DefaultSkipLinkTypes, ","),
 		"the concept types whose links are not checked, comma-separated; empty checks every link")
-	root, err := parse(fs, args)
+	root, err := parse(fs, args, stdout, stderr)
 	if err != nil {
 		return err
 	}
@@ -112,8 +118,8 @@ func runCheck(args []string, stdout io.Writer) error {
 	return nil
 }
 
-func runScan(args []string, stdout io.Writer, now time.Time) error {
-	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+func runScan(args []string, stdout, stderr io.Writer, now time.Time) error {
+	fs := newFlagSet("scan")
 	var f scan.Filter
 	fs.StringVar(&f.Type, "type", "", "only concepts of this type, case-insensitive")
 	fs.StringVar(&f.Tag, "tag", "", "only concepts with this tag, case-insensitive")
@@ -124,7 +130,7 @@ func runScan(args []string, stdout io.Writer, now time.Time) error {
 	fs.BoolVar(&f.Unverified, "unverified", false, "only unverified concepts")
 	at := fs.String("now", "", "measure staleness at this RFC 3339 date-time or date (default the current time)")
 	asJSON := fs.Bool("json", false, "write a JSON array of the listed concepts")
-	root, err := parse(fs, args)
+	root, err := parse(fs, args, stdout, stderr)
 	if err != nil {
 		return err
 	}
@@ -150,8 +156,8 @@ func runScan(args []string, stdout io.Writer, now time.Time) error {
 	return nil
 }
 
-func runSearch(args []string, stdout io.Writer, now time.Time) error {
-	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+func runSearch(args []string, stdout, stderr io.Writer, now time.Time) error {
+	fs := newFlagSet("search")
 	var opts search.Options
 	fs.IntVar(&opts.Limit, "limit", search.DefaultLimit, "the most hits to show")
 	fs.StringVar(&opts.Filter.Type, "type", "", "only concepts of this type, case-insensitive")
@@ -161,18 +167,19 @@ func runSearch(args []string, stdout io.Writer, now time.Time) error {
 	fs.BoolVar(&opts.Filter.Deprecated, "deprecated", false, "only deprecated concepts")
 	fs.BoolVar(&opts.Filter.Unverified, "unverified", false, "only unverified concepts")
 	asJSON := fs.Bool("json", false, "write a JSON array of the hits")
-	if err := fs.Parse(args); err != nil {
+	pos, err := parseArgs(fs, args, stdout, stderr)
+	if err != nil {
 		return err
 	}
-	if fs.NArg() < 2 {
+	if len(pos) < 2 {
 		return errors.New("name a bundle directory and a query")
 	}
-	b, err := bundle.Load(fs.Arg(0))
+	b, err := bundle.Load(pos[0])
 	if err != nil {
 		return err
 	}
 	opts.Now = now
-	hits := search.New(b).Search(strings.Join(fs.Args()[1:], " "), opts)
+	hits := search.New(b).Search(strings.Join(pos[1:], " "), opts)
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
@@ -183,9 +190,9 @@ func runSearch(args []string, stdout io.Writer, now time.Time) error {
 	return nil
 }
 
-func runMCP(args []string) error {
-	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
-	root, err := parse(fs, args)
+func runMCP(args []string, stdout, stderr io.Writer) error {
+	fs := newFlagSet("mcp")
+	root, err := parse(fs, args, stdout, stderr)
 	if err != nil {
 		return err
 	}
@@ -230,13 +237,13 @@ func version() string {
 	return "(devel)"
 }
 
-func runViz(args []string, stdout io.Writer) error {
-	fs := flag.NewFlagSet("viz", flag.ContinueOnError)
+func runViz(args []string, stdout, stderr io.Writer) error {
+	fs := newFlagSet("viz")
 	out := fs.String("o", "", "the page to write (default <bundle>/viz.html)")
 	name := fs.String("name", "", "the bundle's display name (default the folder's name)")
 	layers := fs.String("layers", "", "the top-level folders in color order, comma-separated")
 	verify := fs.Bool("check", false, "write nothing, and fail when the page is out of date")
-	root, err := parse(fs, args)
+	root, err := parse(fs, args, stdout, stderr)
 	if err != nil {
 		return err
 	}
@@ -277,15 +284,64 @@ func runViz(args []string, stdout io.Writer) error {
 	return nil
 }
 
+// newFlagSet returns a command's flag set. Its usage opens with the command's line from usage, then
+// lists the flags with their defaults.
+func newFlagSet(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage:")
+		for _, line := range strings.Split(usage, "\n") {
+			if strings.HasPrefix(line, "  okf-go "+name+" ") {
+				fmt.Fprintln(fs.Output(), line)
+			}
+		}
+		fs.PrintDefaults()
+	}
+	return fs
+}
+
 // parse parses the flags and returns the one bundle argument.
-func parse(fs *flag.FlagSet, args []string) (string, error) {
-	if err := fs.Parse(args); err != nil {
+func parse(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (string, error) {
+	pos, err := parseArgs(fs, args, stdout, stderr)
+	if err != nil {
 		return "", err
 	}
-	if fs.NArg() != 1 {
+	if len(pos) != 1 {
 		return "", errors.New("name one bundle directory")
 	}
-	return fs.Arg(0), nil
+	return pos[0], nil
+}
+
+// parseArgs parses the flags wherever they stand among args and returns the positional arguments in
+// their order. The flag package stops at the first argument that is no flag, so each stop takes that
+// argument and parses the rest again. "--" ends the flags, and every argument after it is
+// positional; a flag whose value is "--" takes it after "=", as -grep=--.
+//
+// -h prints the command's usage to stdout and returns flag.ErrHelp, which run turns into exit 0. Any
+// other flag error prints the usage to stderr and returns the error.
+func parseArgs(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) ([]string, error) {
+	fs.SetOutput(io.Discard)
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				fs.SetOutput(stdout)
+			} else {
+				fs.SetOutput(stderr)
+			}
+			fs.Usage()
+			return nil, err
+		}
+		rest := fs.Args()
+		if len(rest) == 0 {
+			return pos, nil
+		}
+		if n := len(args) - len(rest); n > 0 && args[n-1] == "--" {
+			return append(pos, rest...), nil
+		}
+		pos = append(pos, rest[0])
+		args = rest[1:]
+	}
 }
 
 // splitList splits a comma-separated flag value into its trimmed, non-empty items.
