@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0](https://github.com/katalystng/okf-go/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* add okf-go scan ([#28](https://github.com/katalystng/okf-go/issues/28)) ([b153238](https://github.com/katalystng/okf-go/commit/b15323829e4a3008100b0c66008e60e4aaca5582))
+* add okf-go search and okf-go mcp ([#31](https://github.com/katalystng/okf-go/issues/31)) ([2642b79](https://github.com/katalystng/okf-go/commit/2642b79f60fe1c88305d3dea3596e351ee138b95))
+* **search:** stem terms with the Snowball English stemmer ([#36](https://github.com/katalystng/okf-go/issues/36)) ([9677754](https://github.com/katalystng/okf-go/commit/9677754f27b3f7147f1a15302ba3432964c162c0))
+* **viz:** search body text and filter by status, trust, and staleness ([#30](https://github.com/katalystng/okf-go/issues/30)) ([45c1a95](https://github.com/katalystng/okf-go/commit/45c1a954f63c9f4bb54f2914a92cbaf4837fd945))
+
+
+### Bug Fixes
+
+* accept flags after the bundle and exit 0 on command help ([#34](https://github.com/katalystng/okf-go/issues/34)) ([656c26a](https://github.com/katalystng/okf-go/commit/656c26a600d747e44fa671ead80f1c1fd392b34c))
+* **viz:** state the docs-folder default in the -name help ([#35](https://github.com/katalystng/okf-go/issues/35)) ([0e14527](https://github.com/katalystng/okf-go/commit/0e14527dd1c97658447fd6350d8fd8ef9d997305))
+
 ## [0.7.0](https://github.com/katalystng/okf-go/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
