@@ -39,7 +39,7 @@ okf-go mcp <bundle>
 okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 
-Flags come before the bundle. [Get started](docs/product/tutorial.md) walks through each command on a small bundle. [Check a bundle in CI](docs/product/ci.md) keeps a repository's bundle clean and its graph page current, and [Serve a bundle to an agent](docs/product/serve-mcp.md) adds the MCP server to Claude Code or Codex. The [product docs](docs/product/index.md) hold the reference for every command.
+Flags can stand before or after the bundle. [Get started](docs/product/tutorial.md) walks through each command on a small bundle. [Check a bundle in CI](docs/product/ci.md) keeps a repository's bundle clean and its graph page current, and [Serve a bundle to an agent](docs/product/serve-mcp.md) adds the MCP server to Claude Code or Codex. The [product docs](docs/product/index.md) hold the reference for every command.
 
 ## Docs
 

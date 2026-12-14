@@ -110,3 +110,69 @@ func TestScanRejectsABadClock(t *testing.T) {
 		t.Fatalf("scan -now tomorrow = %v, want a usage error", err)
 	}
 }
+
+func TestFlagsFollowTheBundle(t *testing.T) {
+	var buf bytes.Buffer
+	if err := run([]string{"check", "../../testdata/bundle", "-skip-links", ""}, &buf, &buf); !errors.Is(err, errFailed) {
+		t.Fatalf("check with a flag after the bundle = %v, want the check's failure", err)
+	}
+	buf.Reset()
+	if err := run([]string{"scan", "../../testdata/bundle", "-deprecated", "-json"}, &buf, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var entries []map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &entries); err != nil || len(entries) != 1 {
+		t.Errorf("scan with flags after the bundle = %v, %s", err, buf.String())
+	}
+	if err := run([]string{"scan", "../../testdata/bundle", "extra"}, &buf, &buf); err == nil || errors.Is(err, errFailed) {
+		t.Errorf("scan with two positional arguments = %v, want a usage error", err)
+	}
+}
+
+func TestSearchTakesFlagsAfterTheQuery(t *testing.T) {
+	var buf bytes.Buffer
+	if err := run([]string{"search", "../../testdata/bundle", "the", "engine", "-limit", "1", "-json"}, &buf, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var hits []map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &hits); err != nil {
+		t.Fatalf("output is no JSON array: %v\n%s", err, buf.String())
+	}
+	if len(hits) != 1 || hits[0]["id"] != "product/engine" {
+		t.Errorf("hits = %v, want product/engine alone", hits)
+	}
+	// After --, a word that starts with a dash is a query word.
+	buf.Reset()
+	if err := run([]string{"search", "-json", "../../testdata/bundle", "--", "-engine", "-limit"}, &buf, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(buf.Bytes(), &hits); err != nil {
+		t.Fatalf("output is no JSON array: %v\n%s", err, buf.String())
+	}
+	if len(hits) == 0 || hits[0]["id"] != "product/engine" {
+		t.Errorf("hits for -- -engine = %v, want product/engine first", hits)
+	}
+}
+
+func TestCommandHelpPrintsToStdout(t *testing.T) {
+	for cmd, flagName := range map[string]string{"check": "-strict", "search": "-limit"} {
+		var stdout, stderr bytes.Buffer
+		if err := run([]string{cmd, "-h"}, &stdout, &stderr); err != nil {
+			t.Errorf("%s -h = %v, want nil", cmd, err)
+		}
+		if out := stdout.String(); !strings.Contains(out, "okf-go "+cmd+" [") || !strings.Contains(out, flagName) {
+			t.Errorf("%s -h stdout = %q, want its usage line and flags", cmd, out)
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("%s -h stderr = %q, want nothing", cmd, stderr.String())
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"check", "-bogus", "../../testdata/bundle"}, &stdout, &stderr)
+	if err == nil || errors.Is(err, errFailed) || !strings.Contains(err.Error(), "bogus") {
+		t.Errorf("check -bogus = %v, want a usage error", err)
+	}
+	if stdout.Len() != 0 || !strings.Contains(stderr.String(), "-strict") {
+		t.Errorf("check -bogus wrote stdout %q and stderr %q, want the usage on stderr", stdout.String(), stderr.String())
+	}
+}
