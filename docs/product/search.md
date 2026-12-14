@@ -2,7 +2,7 @@
 type: Product Documentation
 title: "okf-go search"
 description: "Reference for okf-go search: the query syntax, how hits rank, the filters, and the text and JSON output."
-summary: "okf-go search ranks a bundle's concepts for a query with BM25F, weighting the title most. Terms match case-insensitively and plurals match singulars, a quoted phrase must appear as written, and each hit shows its signals, score, and a snippet."
+summary: "okf-go search ranks a bundle's concepts for a query with BM25F, weighting the title most. Terms match case-insensitively and inflected forms match through the Snowball English stemmer, a quoted phrase must appear as written, and each hit shows its signals, score, and a snippet."
 tags:
   - reference
   - search
@@ -30,7 +30,7 @@ Every argument after the bundle that is no flag is a word of the query, and a fl
 - A term is a run of letters and digits. Every other character separates terms, so `stale_after` is the two terms `stale` and `after`.
 - A term of one character is dropped.
 - Matching ignores case.
-- Each term passes through the S-stemmer, which strips a plural ending: `-ies` becomes `-y`, `-es` becomes `-e`, and a final `-s` goes. `specs` finds `spec`, and `entries` finds `entry`. A plural of `-es` after a consonant keeps its `e`, so `indexes` reduces to `indexe` and misses `index`. Words of three letters or fewer stay as written, as do words that end in `-us` or `-ss`.
+- Each term passes through the [Snowball English stemmer](https://snowballstem.org/algorithms/english/stemmer.html), also called Porter2, which reduces a word to a stem that its inflected forms share. A plural finds its singular: `specs` finds `spec`, `indexes` finds `index`, and `entries` finds `entry`. Other endings reduce too, so `configured`, `configuring`, and `configuration` find each other. The index and the query share the stemmer, and a phrase matches the words unstemmed.
 - A phrase in double quotes, such as `"card payments"`, keeps only the concepts that hold those words in that order. Punctuation between the words is ignored, so `"stale after"` matches `stale_after`. The words of a phrase count as terms for the score.
 - A concept needs at least one query term to rank. A query with no term returns no hits.
 

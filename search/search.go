@@ -1,7 +1,7 @@
 // Package search ranks the concepts of an OKF v0.3 bundle for a query. It scores with BM25F, the
 // field-weighted form of BM25: a term in a concept's title weighs most, then its ID, description,
-// and tags, then its body. Terms match case-insensitively, a plural matches its singular through the
-// S-stemmer, and a quoted phrase must appear as written. The index lives in memory and is built from
+// and tags, then its body. Terms match case-insensitively, a word matches its other inflected forms
+// through the Snowball English stemmer, and a quoted phrase must appear as written. The index lives in memory and is built from
 // a loaded bundle; the okf-go search command and the mcp server share it.
 package search
 
@@ -18,6 +18,8 @@ import (
 
 	"github.com/katalystng/okf-go/bundle"
 	"github.com/katalystng/okf-go/scan"
+	"github.com/katalystng/okf-go/search/internal/snowball"
+	"github.com/katalystng/okf-go/search/internal/snowball/english"
 )
 
 // DefaultLimit is the number of hits a search returns when it asks for no other count.
@@ -229,20 +231,14 @@ func normalize(text string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(text), notWordRune), " ")
 }
 
-// stem removes a plural ending with the S-stemmer (Harman, 1991): -ies becomes -y, -es becomes -e,
-// and -s goes, except after a, e, or o before -es and -ies, and in -us and -ss. It leaves short words
-// alone, and both the index and the query pass through it, so a stem needs only to be consistent.
+// stem reduces a lowercase word to its stem with the Snowball English stemmer (Porter2), so a plural
+// shares a stem with its singular, as indexes and index do, and other inflections share one too, as
+// configured and configuring do. Both the index and the query pass through it, so a stem needs only
+// to be consistent.
 func stem(w string) string {
-	n := len(w)
-	switch {
-	case n > 4 && strings.HasSuffix(w, "ies") && !strings.HasSuffix(w, "eies") && !strings.HasSuffix(w, "aies"):
-		return w[:n-3] + "y"
-	case n > 3 && strings.HasSuffix(w, "es") && !strings.HasSuffix(w, "aes") && !strings.HasSuffix(w, "ees") && !strings.HasSuffix(w, "oes"):
-		return w[:n-1]
-	case n > 3 && strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "us") && !strings.HasSuffix(w, "ss"):
-		return w[:n-1]
-	}
-	return w
+	env := snowball.NewEnv(w)
+	english.Stem(env)
+	return env.Current()
 }
 
 var (

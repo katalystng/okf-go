@@ -121,13 +121,13 @@ func TestSearchDescribesHits(t *testing.T) {
 	}
 }
 
-func TestStem(t *testing.T) {
-	for w, want := range map[string]string{
-		"specs": "spec", "policies": "policy", "uses": "use", "status": "status", "class": "class",
-		"goes": "goe", "is": "is", "vlan": "vlan",
+func TestStemMatchesPluralsToSingulars(t *testing.T) {
+	for plural, singular := range map[string]string{
+		"indexes": "index", "matches": "match", "boxes": "box", "entries": "entry", "specs": "spec",
+		"policies": "policy", "uses": "use", "classes": "class", "statuses": "status",
 	} {
-		if got := stem(w); got != want {
-			t.Errorf("stem(%q) = %q, want %q", w, got, want)
+		if p, s := stem(plural), stem(singular); p != s {
+			t.Errorf("stem(%q) = %q, but stem(%q) = %q", plural, p, singular, s)
 		}
 	}
 }
