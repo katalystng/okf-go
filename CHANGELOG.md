@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/katalystng/okf-go/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* adopt OKF v0.3 ([#26](https://github.com/katalystng/okf-go/issues/26)) ([64d6557](https://github.com/katalystng/okf-go/commit/64d6557bc4366a48abf062ad9bb2afaf775d6a05))
+
 ## [0.6.0](https://github.com/katalystng/okf-go/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 
