@@ -1,17 +1,20 @@
 # A pull request merges as one squash commit titled with the pull request's title, and
 # release-please reads that commit. This check holds each title to the Conventional Commits
-# types that release-please-config.json sorts into the changelog.
+# types that release-please-config.json sorts into the changelog. A merge queue entry carries no
+# title to check, so the job skips there, and the skipped required check passes.
 name: PR title
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions:
   pull-requests: read
 
 jobs:
   conventional-commit:
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

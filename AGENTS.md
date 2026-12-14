@@ -41,6 +41,8 @@ Run `make docs-viz` after any change under `docs/`, and commit the page with the
 
 ## Releases
 
-A pull request merges as one squash commit titled with the pull request's title. The title follows Conventional Commits, and a CI check holds it to the types that `release-please-config.json` sorts into the changelog. release-please keeps a release pull request open from the commits on `main`. Merging it tags `vX.Y.Z` and writes `CHANGELOG.md`.
+A pull request merges as one squash commit titled with the pull request's title. The title follows Conventional Commits, and a CI check holds it to the types that `release-please-config.json` sorts into the changelog.
+
+`main` merges through a merge queue, which runs `check` again on `main` with the queued pull requests applied. `gh pr merge <n> --squash` adds a pull request to the queue and returns before it merges, so a session waits until `gh pr view <n> --json state` reads `MERGED` before it pulls `main`. The queue rejects `--delete-branch`; the repository deletes a merged branch itself. A Dependabot pull request for a Go module or an Action takes auto-merge when it opens and merges through the queue without a person, as `.github/workflows/dependabot-auto-merge.yml` sets out. release-please keeps a release pull request open from the commits on `main`. Merging it tags `vX.Y.Z` and writes `CHANGELOG.md`.
 
 A tag starts GoReleaser, configured in `.goreleaser.yaml`. It attaches tar.gz archives for macOS and Linux on amd64 and arm64, RPM and DEB packages for Linux, and `checksums.txt` to the release, and it writes the `okf-go` cask to the tap `katalystng/homebrew-public`. A consuming repository pins a tag with `go get -tool github.com/katalystng/okf-go/cmd/okf-go@vX.Y.Z`.

@@ -1,9 +1,11 @@
-# CI runs the Go suite and checks the docs bundle with the tool it builds, on each pull request and
-# on main.
+# CI runs the Go suite and checks the docs bundle with the tool it builds, on each pull request, on
+# each merge queue entry, and on main. main merges through a merge queue, which runs check again on
+# main with the queued pull requests applied.
 name: CI
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 

@@ -1,0 +1,35 @@
+# A Dependabot pull request for a Go module or an Action takes auto-merge when it opens, and merges
+# through the merge queue once its required checks pass. check runs the Go suite on a module bump;
+# an Action bump merges on its title check, after Dependabot's 14-day cooldown.
+#
+# The request is set as the katalystng-release-please App, because an auto-merge request that
+# GITHUB_TOKEN sets never enters the merge queue. A run that Dependabot triggers reads Dependabot
+# secrets in place of Actions secrets, so the App's client id and key are the org Dependabot
+# secrets RELEASE_APP_CLIENT_ID and RELEASE_APP_PRIVATE_KEY. A pull request from a fork gets no
+# secrets, and the job runs only for Dependabot's own branches in this repository.
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'dependabot/go_modules/') || startsWith(github.head_ref, 'dependabot/github_actions/')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
