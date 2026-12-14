@@ -1,7 +1,9 @@
-// Package check checks an OKF v0.2 bundle. A conformance failure, per OKF v0.2 section 11, is an
-// error. A departure from the guidance the specification gives as SHOULD is a warning: a link that
-// resolves to nothing, an index that leaves a file out, or a malformed trust or lifecycle field.
-// Fields a bundle adds of its own, such as attribution, are checked when they are present.
+// Package check checks an OKF v0.3 bundle. A conformance failure, per OKF v0.3 section 11.1, is an
+// error: frontmatter that fails to parse as a YAML mapping, or a reserved file that departs from
+// sections 8 and 9. A departure from the guidance the specification gives as SHOULD is a warning: a
+// Markdown file that is no concept, a link or path field that resolves to nothing, an index that
+// leaves a file out, or a malformed trust or lifecycle field. Fields a bundle adds of its own, such
+// as attribution, are checked when they are present.
 package check
 
 import (
@@ -12,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/katalystng/okf-go/bundle"
 )
@@ -85,6 +86,14 @@ func RunWith(b *bundle.Bundle, opts Options) []Finding {
 	for _, d := range b.Invalid {
 		add(Error, d.Path, 0, "%v", d.Err)
 	}
+	for _, d := range b.NonConcepts {
+		if d.HasFrontmatter {
+			add(Warning, d.Path, 0, "the file is no concept: its frontmatter has no type")
+		} else {
+			add(Warning, d.Path, 0, "the file is no concept: it has no frontmatter")
+		}
+	}
+	checkVersion(b, add)
 	for _, c := range b.Concepts {
 		checkConcept(b, c, add)
 	}
@@ -112,47 +121,66 @@ func RunWith(b *bundle.Bundle, opts Options) []Finding {
 
 type addFunc func(sev Severity, p string, line int, format string, args ...any)
 
-func checkConcept(b *bundle.Bundle, c *bundle.Concept, add addFunc) {
-	if !c.HasFrontmatter {
-		add(Error, c.Path, 0, "a concept document opens with a frontmatter block")
+// checkVersion checks that the bundle-root index.md declares okf_version as a quoted string, as OKF
+// v0.3 sections 4 and 8.1 direct.
+func checkVersion(b *bundle.Bundle, add addFunc) {
+	root := b.RootIndex()
+	if root == nil {
+		add(Warning, bundle.IndexName, 0, "the bundle has no root index.md to declare okf_version")
 		return
 	}
-	if strings.TrimSpace(c.String("type")) == "" {
-		add(Error, c.Path, 0, "the frontmatter has no type")
+	switch v := root.Frontmatter["okf_version"]; v.(type) {
+	case string:
+		if bundle.Blank(v) {
+			add(Warning, root.Path, 0, "the root index.md declares no okf_version")
+		}
+	case nil:
+		add(Warning, root.Path, 0, "the root index.md declares no okf_version")
+	default:
+		add(Warning, root.Path, 0, "okf_version %v is unquoted; quote it, as in okf_version: \"0.3\"", v)
 	}
-	if s := c.String("status"); s != "" && !slices.Contains(statuses, s) {
-		add(Warning, c.Path, 0, "status %q is none of %s", s, strings.Join(statuses, ", "))
+}
+
+// checkConcept checks a concept's trust, lifecycle, provenance, and path fields against OKF v0.3
+// section 5 and 6.2. A key holding a Blank value counts as absent (section 11.2).
+func checkConcept(b *bundle.Bundle, c *bundle.Concept, add addFunc) {
+	status := c.String("status")
+	if status != "" && !slices.Contains(statuses, status) {
+		add(Warning, c.Path, 0, "status %q is none of %s, so the concept reads as not current", status, strings.Join(statuses, ", "))
 	}
-	if s := c.String("stale_after"); s != "" {
-		if _, err := time.Parse(time.RFC3339, s); err != nil {
-			add(Warning, c.Path, 0, "stale_after %q is no ISO 8601 datetime with an offset", s)
+	if c.Has("superseded_by") && status != "deprecated" {
+		add(Warning, c.Path, 0, "superseded_by holds a value, and only a deprecated concept takes one")
+	}
+	for _, f := range c.Timestamps() {
+		if _, ok := bundle.ParseTime(f.Value); !ok {
+			add(Warning, c.Path, 0, "%s %q is neither an RFC 3339 date-time with an offset nor a date", f.Key, f.Value)
 		}
 	}
-	if g, ok := c.Frontmatter["generated"]; ok {
-		m, isMap := g.(map[string]any)
-		if !isMap || fmt.Sprint(m["by"]) == "" || m["by"] == nil {
+	if c.Has("generated") {
+		m, isMap := c.Frontmatter["generated"].(map[string]any)
+		if !isMap || bundle.Blank(m["by"]) {
 			add(Warning, c.Path, 0, "generated holds no by")
 		}
 	}
-	if _, ok := c.Frontmatter["verified"]; ok {
+	if c.Has("verified") {
 		events := c.Maps("verified")
 		if len(events) == 0 {
 			add(Warning, c.Path, 0, "verified holds no { by, at } event")
 		}
-		for _, e := range events {
-			if e["by"] == nil || e["at"] == nil {
-				add(Warning, c.Path, 0, "a verified event lacks by or at")
+		for i, e := range events {
+			if bundle.Blank(e["by"]) || bundle.Blank(e["at"]) {
+				add(Warning, c.Path, 0, "verified event %d lacks by or at, so it is ignored", i+1)
 			}
 		}
 	}
 	for i, s := range c.Maps("sources") {
-		if s["resource"] == nil {
+		if bundle.Blank(s["resource"]) {
 			add(Warning, c.Path, 0, "source %d has no resource", i+1)
-			continue
 		}
-		res := fmt.Sprint(s["resource"])
-		if strings.HasPrefix(res, "/") && !exists(b, bundle.Resolve(c.Path, res)) {
-			add(Warning, c.Path, 0, "source %q names no file in the bundle", res)
+	}
+	for _, f := range c.PathFields() {
+		if t := b.ResolvePath(c.Path, f.Value); t.Path != "" && !t.Exists {
+			add(Warning, c.Path, 0, "%s %q names no file in the bundle", f.Key, f.Value)
 		}
 	}
 	if a, ok := c.Frontmatter["attribution"]; ok {
@@ -182,23 +210,20 @@ func checkAttribution(c *bundle.Concept, a any, add addFunc) {
 	}
 }
 
-// checkIndex checks an index.md: frontmatter only at the bundle root with okf_version alone, and an
-// entry for each file and subdirectory beside it, per OKF v0.2 section 8.
+// checkIndex checks an index.md: frontmatter only at the bundle root, where it holds the bundle
+// metadata, and an entry for each concept and subdirectory beside it, per OKF v0.3 section 8. A
+// Markdown file that is no concept, such as a README.md, needs no entry.
 func checkIndex(b *bundle.Bundle, d *bundle.Document, add addFunc) {
 	dir := path.Dir(d.Path)
 	if d.Err != nil {
 		add(Error, d.Path, 0, "%v", d.Err)
 	}
-	if d.HasFrontmatter {
-		if dir != "." {
-			add(Error, d.Path, 0, "an index.md below the bundle root holds no frontmatter")
-		} else {
-			for k := range d.Frontmatter {
-				if k != "okf_version" {
-					add(Error, d.Path, 0, "the root index.md frontmatter holds okf_version alone, and it holds %q", k)
-				}
-			}
-		}
+	if d.HasFrontmatter && dir != "." {
+		add(Error, d.Path, 0, "an index.md below the bundle root holds no frontmatter")
+	}
+	nonConcept := map[string]bool{}
+	for _, n := range b.NonConcepts {
+		nonConcept[n.Path] = true
 	}
 
 	listed := map[string]string{}
@@ -237,7 +262,7 @@ func checkIndex(b *bundle.Bundle, d *bundle.Document, add addFunc) {
 			}
 			continue
 		}
-		if path.Ext(name) == ".md" {
+		if path.Ext(name) == ".md" && !nonConcept[rel] {
 			if _, ok := listed[rel]; !ok {
 				add(Warning, d.Path, 0, "the index leaves out %s", name)
 			}
@@ -245,8 +270,12 @@ func checkIndex(b *bundle.Bundle, d *bundle.Document, add addFunc) {
 	}
 }
 
-// checkLog checks that each date heading of a log.md is YYYY-MM-DD, per OKF v0.2 section 9.
+// checkLog checks that a log.md has no frontmatter and that each date heading is YYYY-MM-DD, per OKF
+// v0.3 section 9.
 func checkLog(d *bundle.Document, add addFunc) {
+	if d.HasFrontmatter {
+		add(Error, d.Path, 0, "a log.md holds no frontmatter")
+	}
 	for i, line := range strings.Split(d.Body, "\n") {
 		if m := logDateRE.FindStringSubmatch(line); m != nil && !isoDateRE.MatchString(strings.TrimSpace(m[1])) {
 			add(Error, d.Path, lineOf(d, i), "the log heading %q is no YYYY-MM-DD date", strings.TrimSpace(m[1]))
@@ -254,16 +283,19 @@ func checkLog(d *bundle.Document, add addFunc) {
 	}
 }
 
-// checkLinks reports each relative or bundle-relative link whose file is absent. OKF v0.2 section
-// 6.1 lets consumers tolerate a broken link, so it is a warning.
+// checkLinks reports each relative or bundle-relative link whose file is absent. OKF v0.3 section
+// 6.1 has consumers accept a broken link, so it is a warning. A link that resolves outside the bundle
+// root is external, and is never looked up on disk (section 6).
 func checkLinks(b *bundle.Bundle, d *bundle.Document, add addFunc) {
 	for _, l := range d.Links {
 		if l.External() {
 			continue
 		}
 		target := bundle.Resolve(d.Path, l.Target)
-		p := filepath.Join(b.Root, filepath.FromSlash(target))
-		if _, err := os.Stat(p); err != nil {
+		if bundle.Outside(target) {
+			continue
+		}
+		if !exists(b, target) {
 			add(Warning, d.Path, l.Line, "the link to %s resolves to no file", l.Target)
 		}
 	}

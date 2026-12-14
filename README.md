@@ -1,6 +1,6 @@
 # okf-go
 
-Tools for [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (OKF) v0.2 bundles: markdown docs with YAML frontmatter, kept in a repository.
+Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF) v0.3 bundles: markdown docs with YAML frontmatter, kept in a repository. A bundle that declares v0.2 or no version is read with the fallbacks v0.3 gives for it.
 
 - `okf-go check` checks a bundle for conformance and for the specification's guidance: frontmatter, links, index files, and the trust and lifecycle fields.
 - `okf-go viz` renders a bundle as one HTML page with a graph of its concepts and a detail pane, colored by top-level folder.

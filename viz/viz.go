@@ -13,6 +13,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/katalystng/okf-go/bundle"
 )
@@ -119,8 +120,14 @@ func build(b *bundle.Bundle, opts Options) graph {
 			"verified":    nonNilMaps(c.Maps("verified")),
 			"stale_after": c.String("stale_after"),
 			"sources":     nonNilMaps(c.Maps("sources")),
+			"source_ids":  sourceIDs(b, c),
 			"trust_tier":  c.TrustTier(),
 			"size":        30 + min(60, len(c.Body)/200),
+		}
+		if at, set, ok := c.StaleAfter(); ok {
+			d["stale_at"] = at.UTC().Format(time.RFC3339)
+		} else if set {
+			d["stale_malformed"] = true
 		}
 		if a, ok := c.Frontmatter["attribution"].(map[string]any); ok {
 			d["attribution"] = a
@@ -150,18 +157,48 @@ func build(b *bundle.Bundle, opts Options) graph {
 			if l.External() {
 				continue
 			}
-			if target := bundle.Resolve(c.Path, l.Target); strings.HasSuffix(target, ".md") {
+			if target := bundle.Resolve(c.Path, l.Target); !bundle.Outside(target) && strings.HasSuffix(target, ".md") {
 				addEdge(c.ID, strings.TrimSuffix(target, ".md"), "link")
 			}
 		}
-		for _, s := range c.Maps("sources") {
-			res, _ := s["resource"].(string)
-			if strings.HasPrefix(res, "/") && strings.HasSuffix(res, ".md") {
-				addEdge(c.ID, strings.TrimSuffix(bundle.Resolve(c.Path, res), ".md"), "source")
+		// A path field that resolves to a concept is an edge too, per OKF v0.3 section 6.4.
+		for _, f := range c.PathFields() {
+			if id := conceptID(b, c, f.Value); id != "" {
+				kind := "path"
+				if strings.HasPrefix(f.Key, "sources[") {
+					kind = "source"
+				}
+				addEdge(c.ID, id, kind)
 			}
 		}
 	}
 	return g
+}
+
+// conceptID returns the ID of the concept a path field's value in c resolves to, or "".
+func conceptID(b *bundle.Bundle, c *bundle.Concept, value string) string {
+	t := b.ResolvePath(c.Path, value)
+	if !t.Exists || !strings.HasSuffix(t.Path, ".md") {
+		return ""
+	}
+	id := strings.TrimSuffix(t.Path, ".md")
+	if b.Concept(id) == nil {
+		return ""
+	}
+	return id
+}
+
+// sourceIDs returns, for each sources entry of c, the ID of the concept its resource names, or "".
+// The page opens that concept from the detail pane.
+func sourceIDs(b *bundle.Bundle, c *bundle.Concept) []string {
+	sources := c.Maps("sources")
+	ids := make([]string, len(sources))
+	for i, s := range sources {
+		if r, ok := s["resource"].(string); ok && !strings.ContainsAny(r, " \t") {
+			ids[i] = conceptID(b, c, r)
+		}
+	}
+	return ids
 }
 
 // layerOf returns a concept's layer: its top-level folder, or RootLayer.

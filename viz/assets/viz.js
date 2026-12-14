@@ -1,14 +1,15 @@
 // Adapted from the OKF bundle viewer in GoogleCloudPlatform/open-knowledge-format (Apache-2.0). See NOTICE.
 // Changes: staleness is computed when the page is viewed, so a committed page stays the same across
-// days; relative and bundle-relative links both open their concept; a source that names a concept
-// draws a dashed edge and opens that concept; nodes take their layer's color, with a legend;
-// summary and attribution show when present; mermaid code blocks render as diagrams.
+// days, and a stale_after that fails to parse reads as stale; relative and bundle-relative links
+// both open their concept; a source that names a concept draws a dashed edge and opens that concept,
+// and another path field that names one draws a dotted edge; nodes take their layer's color, with a
+// legend; summary and attribution show when present; mermaid code blocks render as diagrams.
 (function () {
   const bundle = window.BUNDLE;
   const now = Date.now();
   for (const n of bundle.nodes) {
-    const sa = n.data.stale_after ? Date.parse(n.data.stale_after) : NaN;
-    n.data.stale = !Number.isNaN(sa) && /T/.test(n.data.stale_after) && now >= sa;
+    const at = n.data.stale_at ? Date.parse(n.data.stale_at) : NaN;
+    n.data.stale = Boolean(n.data.stale_malformed) || (!Number.isNaN(at) && now >= at);
   }
   const bundleName = window.BUNDLE_NAME;
   document.title = `${bundleName} — OKF Viewer`;
@@ -109,6 +110,14 @@
         selector: 'edge[kind = "source"]',
         style: {
           "line-style": "dashed",
+          "line-color": "#94a3b8",
+          "target-arrow-color": "#94a3b8",
+        },
+      },
+      {
+        selector: 'edge[kind = "path"]',
+        style: {
+          "line-style": "dotted",
           "line-color": "#94a3b8",
           "target-arrow-color": "#94a3b8",
         },
@@ -234,14 +243,16 @@
       tagsEl.textContent = "—";
     }
 
-    // v0.2 signal badges: status, trust tier, staleness.
+    // v0.3 signal badges: status, trust tier, staleness.
     const badgesEl = document.getElementById("detail-badges");
     badgesEl.innerHTML = "";
     const status = data.status || "stable";
     badgesEl.appendChild(makeBadge(status, "status-" + status));
     const tier = data.trust_tier || "unverified";
     badgesEl.appendChild(makeBadge(tier.replace(/-/g, " "), "trust-" + tier));
-    if (data.stale) {
+    if (data.stale_malformed) {
+      badgesEl.appendChild(makeBadge(`stale (malformed stale_after ${data.stale_after})`, "stale"));
+    } else if (data.stale) {
       const label = data.stale_after ? `stale (since ${data.stale_after})` : "stale";
       badgesEl.appendChild(makeBadge(label, "stale"));
     } else if (data.stale_after) {
@@ -264,10 +275,10 @@
     if (sources.length) {
       const ul = document.createElement("ul");
       ul.className = "sources-list";
-      for (const s of sources) {
+      sources.forEach((s, i) => {
         const li = document.createElement("li");
         const label = s.title || s.resource || s.id || "source";
-        const target = s.resource && !/^[a-z][a-z0-9+.-]*:/i.test(s.resource) ? resolve(conceptId, s.resource) : null;
+        const target = (data.source_ids || [])[i] || null;
         if (target && nodeIndex[target]) {
           const a = document.createElement("a");
           a.className = "internal";
@@ -287,7 +298,7 @@
           li.textContent = s.resource && s.resource !== label ? `${label} (${s.resource})` : label;
         }
         ul.appendChild(li);
-      }
+      });
       sourcesEl.appendChild(ul);
     } else {
       sourcesEl.textContent = "—";
@@ -378,9 +389,14 @@
   }
 
   // resolve turns a link in the concept fromId into a concept id, for bundle-relative and relative
-  // links alike.
+  // links alike. The path is percent-decoded, as OKF v0.3 section 6 writes it encoded.
   function resolve(fromId, href) {
-    const path = href.split("#")[0];
+    let path = href.split("#")[0].split("?")[0];
+    try {
+      path = decodeURIComponent(path);
+    } catch (e) {
+      // A malformed escape stays as written.
+    }
     if (!path.endsWith(".md")) return null;
     const parts = path.startsWith("/") ? [] : fromId.split("/").slice(0, -1);
     for (const seg of path.replace(/^\//, "").split("/")) {

@@ -1,4 +1,4 @@
-// Command okf-go works with Open Knowledge Format (OKF) v0.2 bundles.
+// Command okf-go works with Open Knowledge Format (OKF) v0.3 bundles.
 //
 //	okf-go check [-strict] [-skip-links types] <bundle>
 //	okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>

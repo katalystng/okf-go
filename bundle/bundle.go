@@ -1,5 +1,5 @@
-// Package bundle reads an Open Knowledge Format (OKF) v0.2 bundle: its concept documents, its index
-// files, and its log files, with the links between them.
+// Package bundle reads an Open Knowledge Format (OKF) v0.3 bundle: its concept documents, its index
+// files, and its log files, with the links and path fields between them.
 package bundle
 
 import (
@@ -8,17 +8,19 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// IndexName and LogName are the reserved filenames of OKF v0.2 section 3.1.
+// IndexName and LogName are the reserved filenames of OKF v0.3 section 3.1.
 const (
 	IndexName = "index.md"
 	LogName   = "log.md"
@@ -28,14 +30,19 @@ const (
 type Bundle struct {
 	// Root is the bundle's directory on disk.
 	Root string
+	// Version is the okf_version the bundle-root index.md declares, or "" when it declares none.
+	Version string
 	// Concepts holds each concept document, sorted by ID.
 	Concepts []*Concept
 	// Indexes holds each index.md, sorted by path.
 	Indexes []*Document
 	// Logs holds each log.md, sorted by path.
 	Logs []*Document
-	// Invalid holds each concept document whose frontmatter failed to parse, sorted by path.
+	// Invalid holds each Markdown file whose frontmatter failed to parse, sorted by path.
 	Invalid []*Document
+	// NonConcepts holds each Markdown file that has no frontmatter or no type, such as a README.md,
+	// sorted by path. Per OKF v0.3 section 3.2 it is not a concept.
+	NonConcepts []*Document
 }
 
 // Document is one markdown file of a bundle.
@@ -56,7 +63,8 @@ type Document struct {
 	Err error
 }
 
-// Concept is a concept document: any markdown file other than a reserved filename.
+// Concept is a concept document: a Markdown file other than a reserved filename, whose frontmatter
+// has a non-empty type (OKF v0.3 section 3.2).
 type Concept struct {
 	Document
 	// ID is the path without its .md suffix, such as spec/claims.
@@ -73,23 +81,37 @@ type Link struct {
 	Line int
 }
 
-// External reports whether the link names a URL with a scheme, or a fragment alone.
+// External reports whether the link names a URL, or a fragment alone.
 func (l Link) External() bool {
-	return strings.HasPrefix(l.Target, "#") || schemeRE.MatchString(l.Target)
+	return strings.HasPrefix(l.Target, "#") || IsURL(l.Target)
+}
+
+// IsURL reports whether a link target or path field value is a URL: it has a scheme, or it is a
+// network-path reference that starts with //. Per OKF v0.3 section 6 it resolves outside the bundle.
+func IsURL(v string) bool {
+	return schemeRE.MatchString(v) || strings.HasPrefix(v, "//")
 }
 
 var (
 	// linkRE matches an inline markdown link and captures its text and destination.
-	linkRE   = regexp.MustCompile(`\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)`)
+	linkRE = regexp.MustCompile(`\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)`)
+	// refDefRE matches a link reference definition, [label]: destination, and captures both. A
+	// footnote definition, [^label]: text, is no link.
+	refDefRE = regexp.MustCompile(`^ {0,3}\[([^\]^][^\]]*)\]:\s*<?([^\s>]+)>?`)
 	schemeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	fenceRE  = regexp.MustCompile("^\\s*(```|~~~)")
 )
 
-// Load reads the bundle rooted at root. A file whose frontmatter fails to parse lands in Invalid;
-// an I/O failure returns an error.
+// Load reads the bundle rooted at root. A file whose frontmatter fails to parse lands in Invalid, and
+// a file without frontmatter or type lands in NonConcepts. A symbolic link that leads out of the
+// bundle is skipped, per OKF v0.3 section 3.2. An I/O failure returns an error.
 func Load(root string) (*Bundle, error) {
 	b := &Bundle{Root: root}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, fmt.Errorf("read bundle %s: %w", root, err)
+	}
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -99,7 +121,10 @@ func Load(root string) (*Bundle, error) {
 			}
 			return nil
 		}
-		if filepath.Ext(p) != ".md" {
+		if filepath.Ext(p) != ".md" || strings.HasPrefix(d.Name(), ".") {
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 && !linksInside(realRoot, p) {
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
@@ -117,11 +142,14 @@ func Load(root string) (*Bundle, error) {
 		case LogName:
 			b.Logs = append(b.Logs, doc)
 		default:
-			if doc.Err != nil {
+			switch {
+			case doc.Err != nil:
 				b.Invalid = append(b.Invalid, doc)
-				return nil
+			case !doc.HasFrontmatter || strings.TrimSpace(doc.String("type")) == "":
+				b.NonConcepts = append(b.NonConcepts, doc)
+			default:
+				b.Concepts = append(b.Concepts, &Concept{Document: *doc, ID: strings.TrimSuffix(doc.Path, ".md")})
 			}
-			b.Concepts = append(b.Concepts, &Concept{Document: *doc, ID: strings.TrimSuffix(doc.Path, ".md")})
 		}
 		return nil
 	})
@@ -129,13 +157,56 @@ func Load(root string) (*Bundle, error) {
 		return nil, fmt.Errorf("read bundle %s: %w", root, err)
 	}
 	slices.SortFunc(b.Concepts, func(a, c *Concept) int { return strings.Compare(a.ID, c.ID) })
-	for _, docs := range [][]*Document{b.Indexes, b.Logs, b.Invalid} {
+	for _, docs := range [][]*Document{b.Indexes, b.Logs, b.Invalid, b.NonConcepts} {
 		slices.SortFunc(docs, func(a, c *Document) int { return strings.Compare(a.Path, c.Path) })
+	}
+	if idx := b.RootIndex(); idx != nil {
+		b.Version = idx.String("okf_version")
 	}
 	return b, nil
 }
 
-// Parse splits a markdown file into its frontmatter and body, per OKF v0.2 section 4. A file whose
+// linksInside reports whether the symbolic link at p leads to a regular file inside the bundle whose
+// resolved root is realRoot.
+func linksInside(realRoot, p string) bool {
+	target, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return false
+	}
+	if info, err := os.Stat(target); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	rel, err := filepath.Rel(realRoot, target)
+	return err == nil && !Outside(filepath.ToSlash(rel))
+}
+
+// RootIndex returns the bundle-root index.md, or nil when the bundle has none.
+func (b *Bundle) RootIndex() *Document {
+	for _, d := range b.Indexes {
+		if d.Path == IndexName {
+			return d
+		}
+	}
+	return nil
+}
+
+// Legacy reports whether the bundle declares okf_version 0.2 or earlier, or declares no version. OKF
+// v0.3 section 12.1 lets a consumer read such a bundle with the v0.2 fallbacks.
+func (b *Bundle) Legacy() bool {
+	if b.Version == "" {
+		return true
+	}
+	majorText, rest, ok := strings.Cut(b.Version, ".")
+	if !ok {
+		return false
+	}
+	minorText, _, _ := strings.Cut(rest, ".")
+	major, err1 := strconv.Atoi(majorText)
+	minor, err2 := strconv.Atoi(minorText)
+	return err1 == nil && err2 == nil && major == 0 && minor <= 2
+}
+
+// Parse splits a markdown file into its frontmatter and body, per OKF v0.3 section 4. A file whose
 // first line is --- opens a frontmatter block that ends at the next --- line.
 func Parse(relPath string, raw []byte) *Document {
 	doc := &Document{Path: relPath}
@@ -238,8 +309,9 @@ func nodeValue(n *yaml.Node) (any, error) {
 	}
 }
 
-// extractLinks finds the inline markdown links in the body, skipping fenced code blocks and inline
-// code spans.
+// extractLinks finds the markdown links in the body: inline links, and the link reference definitions
+// that reference-style links use (OKF v0.3 section 6.1). It skips fenced code blocks and inline code
+// spans.
 func extractLinks(lines []string, bodyStart int) []Link {
 	var links []Link
 	inFence := false
@@ -250,6 +322,10 @@ func extractLinks(lines []string, bodyStart int) []Link {
 			continue
 		}
 		if inFence {
+			continue
+		}
+		if m := refDefRE.FindStringSubmatch(line); m != nil {
+			links = append(links, Link{Text: m[1], Target: m[2], Line: i + 1})
 			continue
 		}
 		for _, m := range linkRE.FindAllStringSubmatchIndex(line, -1) {
@@ -267,18 +343,64 @@ func insideCodeSpan(line string, pos int) bool {
 	return strings.Count(line[:pos], "`")%2 == 1
 }
 
-// Resolve returns the bundle-relative path a link from the document at docPath points at, with its
-// fragment removed. A target that starts with / is bundle-relative, per OKF v0.2 section 6.1. The
-// result can lie outside the bundle, as a path starting with ../.
+// Resolve returns the bundle-relative path a link or path field in the document at docPath points
+// at, per OKF v0.3 section 6: a target that starts with / resolves from the bundle root, and any other
+// from the document's directory. The fragment and query are removed and the path is percent-decoded.
+// The result can lie outside the bundle, as a path that Outside reports.
 func Resolve(docPath, target string) string {
 	target, _, _ = strings.Cut(target, "#")
+	target, _, _ = strings.Cut(target, "?")
 	if target == "" {
 		return docPath
+	}
+	if decoded, err := url.PathUnescape(target); err == nil {
+		target = decoded
 	}
 	if strings.HasPrefix(target, "/") {
 		return path.Clean(strings.TrimPrefix(target, "/"))
 	}
 	return path.Clean(path.Join(path.Dir(docPath), target))
+}
+
+// Outside reports whether a path Resolve returned lies outside the bundle root. OKF v0.3 section 6
+// makes such a value external: a consumer never reads it from the local file system.
+func Outside(rel string) bool {
+	return rel == ".." || strings.HasPrefix(rel, "../")
+}
+
+// Target is where a path field's value points.
+type Target struct {
+	// Path is the bundle-relative path, or "" for a URL or a value outside the bundle.
+	Path string
+	// Exists reports whether a file or folder is at Path.
+	Exists bool
+}
+
+// ResolvePath resolves a path field's value in the document at docPath, per OKF v0.3 section 6. In a
+// bundle that Legacy reports, a value without a leading / that names nothing beside its file resolves
+// from the bundle root instead, per section 6.2.
+func (b *Bundle) ResolvePath(docPath, value string) Target {
+	if IsURL(value) {
+		return Target{}
+	}
+	rel := Resolve(docPath, value)
+	if Outside(rel) {
+		return Target{}
+	}
+	if b.exists(rel) {
+		return Target{Path: rel, Exists: true}
+	}
+	if b.Legacy() && !strings.HasPrefix(value, "/") {
+		if alt := Resolve(docPath, "/"+value); !Outside(alt) && b.exists(alt) {
+			return Target{Path: alt, Exists: true}
+		}
+	}
+	return Target{Path: rel}
+}
+
+func (b *Bundle) exists(rel string) bool {
+	_, err := os.Stat(filepath.Join(b.Root, filepath.FromSlash(rel)))
+	return err == nil
 }
 
 // Concept returns the concept with the given ID, or nil.
@@ -292,16 +414,103 @@ func (b *Bundle) Concept(id string) *Concept {
 
 // String returns a frontmatter value as a string, or "" when it is absent or not a scalar.
 func (d *Document) String(key string) string {
-	switch v := d.Frontmatter[key].(type) {
+	return scalar(d.Frontmatter[key])
+}
+
+// Has reports whether the frontmatter holds key with a value other than a Blank one.
+func (d *Document) Has(key string) bool {
+	return !Blank(d.Frontmatter[key])
+}
+
+// Blank reports whether a frontmatter value counts as absent: null, an empty string, or an empty
+// list, per OKF v0.3 section 11.2.
+func Blank(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return true
+	case string:
+		return v == ""
+	case []any:
+		return len(v) == 0
+	}
+	return false
+}
+
+// scalar returns a value as a string, or "" when it is absent or not a scalar.
+func scalar(v any) string {
+	switch v := v.(type) {
 	case string:
 		return v
-	case nil:
-		return ""
-	case map[string]any, []any:
+	case nil, map[string]any, []any:
 		return ""
 	default:
 		return fmt.Sprint(v)
 	}
+}
+
+// Field is one frontmatter value found under a key path, such as sources[2].resource.
+type Field struct {
+	Key   string
+	Value string
+}
+
+// PathFields returns the path fields of OKF v0.3 section 6.2 that hold a value: resource,
+// superseded_by, computation, executor.resource, attester.resource, and each sources[].resource that
+// is a path. A sources resource that holds whitespace is a scope descriptor, such as "all queries in
+// project X", since a path writes a space percent-encoded (section 6).
+func (d *Document) PathFields() []Field {
+	var fs []Field
+	add := func(key string, v any) {
+		if s := scalar(v); s != "" {
+			fs = append(fs, Field{Key: key, Value: s})
+		}
+	}
+	add("resource", d.Frontmatter["resource"])
+	add("superseded_by", d.Frontmatter["superseded_by"])
+	add("computation", d.Frontmatter["computation"])
+	for _, key := range []string{"executor", "attester"} {
+		if m, ok := d.Frontmatter[key].(map[string]any); ok {
+			add(key+".resource", m["resource"])
+		}
+	}
+	for i, s := range d.Maps("sources") {
+		if r := scalar(s["resource"]); !strings.ContainsAny(r, " \t") {
+			add(fmt.Sprintf("sources[%d].resource", i+1), r)
+		}
+	}
+	return fs
+}
+
+// Timestamps returns the timestamp keys of OKF v0.3 section 5 that hold a value: generated.at,
+// verified[].at, stale_after, sources[].last_modified, and the from and to of usage_window, at the
+// top level and in a sources entry.
+func (d *Document) Timestamps() []Field {
+	var fs []Field
+	add := func(key string, v any) {
+		if s := scalar(v); s != "" {
+			fs = append(fs, Field{Key: key, Value: s})
+		}
+	}
+	window := func(prefix string, v any) {
+		if m, ok := v.(map[string]any); ok {
+			add(prefix+"usage_window.from", m["from"])
+			add(prefix+"usage_window.to", m["to"])
+		}
+	}
+	if g, ok := d.Frontmatter["generated"].(map[string]any); ok {
+		add("generated.at", g["at"])
+	}
+	for i, e := range d.Maps("verified") {
+		add(fmt.Sprintf("verified[%d].at", i+1), e["at"])
+	}
+	add("stale_after", d.Frontmatter["stale_after"])
+	window("", d.Frontmatter["usage_window"])
+	for i, s := range d.Maps("sources") {
+		prefix := fmt.Sprintf("sources[%d].", i+1)
+		add(prefix+"last_modified", s["last_modified"])
+		window(prefix, s["usage_window"])
+	}
+	return fs
 }
 
 // Strings returns a frontmatter list of scalars, or a single scalar as a one-element list.
@@ -317,17 +526,18 @@ func (d *Document) Strings(key string) []string {
 			out = append(out, fmt.Sprint(e))
 		}
 		return out
-	case nil:
-		return nil
-	case map[string]any:
+	case nil, map[string]any:
 		return nil
 	default:
-		return []string{fmt.Sprint(v)}
+		if s := scalar(v); s != "" {
+			return []string{s}
+		}
+		return nil
 	}
 }
 
 // Maps returns a frontmatter value as a list of mappings. A single mapping counts as a one-element
-// list, as OKF v0.2 section 5.2 directs for verified.
+// list, as OKF v0.3 sections 5.2 and 11.2 direct.
 func (d *Document) Maps(key string) []map[string]any {
 	switch v := d.Frontmatter[key].(type) {
 	case map[string]any:
