@@ -24,6 +24,7 @@ Repositories keep their docs in the repository as an Open Knowledge Format (OKF)
 
 - check: a bundle is checked for conformance with OKF v0.3 and for the guidance the specification gives, so a broken link or an index that drifts from its files is caught before it merges.
 - scan: a bundle lists its concepts with their trust and freshness, so the people and agents working in a repository find the docs that answer a question before opening files.
+- search and mcp: a query ranks a bundle's concepts by relevance, and a local MCP server gives an agent that search and the concepts themselves, so a reader finds the answer without knowing where it lives.
 - viz: a bundle renders as one HTML page with a graph of its concepts, a quick way for a reader to view and navigate the docs.
 
 ## Defaults and enrichment

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -48,6 +49,57 @@ func TestScanWritesJSON(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0]["id"] != "product/orphan" || entries[0]["replacement"] != "product/engine" {
 		t.Errorf("entries = %v, want product/orphan replaced by product/engine", entries)
+	}
+}
+
+func TestSearchRanksAndFilters(t *testing.T) {
+	var buf bytes.Buffer
+	if err := run([]string{"search", "-json", "-limit", "1", "../../testdata/bundle", "the", "engine"}, &buf, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var hits []map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &hits); err != nil {
+		t.Fatalf("output is no JSON array: %v\n%s", err, buf.String())
+	}
+	if len(hits) != 1 || hits[0]["id"] != "product/engine" {
+		t.Errorf("hits = %v, want product/engine first", hits)
+	}
+	if err := run([]string{"search", "../../testdata/bundle"}, &buf, &buf); err == nil {
+		t.Error("search without a query ran")
+	}
+}
+
+func TestFindBundleWalksUpToTheRepositoryRoot(t *testing.T) {
+	repo := t.TempDir()
+	for _, d := range []string{".git", "docs", "cmd/tool"} {
+		if err := os.MkdirAll(filepath.Join(repo, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, ok := findBundle(filepath.Join(repo, "cmd/tool"), "docs"); !ok || got != filepath.Join(repo, "docs") {
+		t.Errorf("from a subdirectory: %q, %v", got, ok)
+	}
+	if _, ok := findBundle(filepath.Join(repo, "cmd/tool"), "nowhere"); ok {
+		t.Error("found a bundle that does not exist")
+	}
+	// The walk stops at the repository root: a docs folder above it is another repository's.
+	outer := t.TempDir()
+	inner := filepath.Join(outer, "repo")
+	for _, d := range []string{"docs", "repo/.git", "repo/src"} {
+		if err := os.MkdirAll(filepath.Join(outer, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, ok := findBundle(filepath.Join(inner, "src"), "docs"); ok {
+		t.Errorf("walked past the repository root to %q", got)
+	}
+}
+
+func TestMCPNamesTheWorkingDirectoryOfAMissingBundle(t *testing.T) {
+	var buf bytes.Buffer
+	err := run([]string{"mcp", "no-such-docs"}, &buf, &buf)
+	if err == nil || !strings.Contains(err.Error(), "working directory") {
+		t.Errorf("mcp no-such-docs = %v", err)
 	}
 }
 

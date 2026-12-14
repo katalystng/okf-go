@@ -2,16 +2,20 @@
 //
 //	okf-go check [-strict] [-skip-links types] <bundle>
 //	okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
+//	okf-go search [-limit n] [-type t] [-tag t] [-current] [-stale] [-deprecated] [-unverified] [-json] <bundle> <query>
+//	okf-go mcp <bundle>
 //	okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 //
 // check reports conformance errors and guidance warnings, and exits 1 on an error, or on a warning
 // with -strict. scan lists the bundle's concepts with their trust tier, status, and freshness,
-// narrowed by its filters. viz writes the bundle's graph page, by default to viz.html in the bundle;
-// with -check it writes nothing and exits 1 when the file differs from a fresh render.
+// narrowed by its filters. search ranks the concepts for a query. mcp serves scan, search, and get
+// to an MCP client over stdin and stdout. viz writes the bundle's graph page, by default to viz.html
+// in the bundle; with -check it writes nothing and exits 1 when the file differs from a fresh render.
 package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -19,18 +23,23 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
 	"github.com/katalystng/okf-go/bundle"
 	"github.com/katalystng/okf-go/check"
+	"github.com/katalystng/okf-go/mcpserver"
 	"github.com/katalystng/okf-go/scan"
+	"github.com/katalystng/okf-go/search"
 	"github.com/katalystng/okf-go/viz"
 )
 
 const usage = `usage:
   okf-go check [-strict] [-skip-links types] <bundle>
   okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
+  okf-go search [-limit n] [-type t] [-tag t] [-current] [-stale] [-deprecated] [-unverified] [-json] <bundle> <query>
+  okf-go mcp <bundle>
   okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 `
 
@@ -59,6 +68,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return runCheck(args[1:], stdout)
 	case "scan":
 		return runScan(args[1:], stdout, time.Now())
+	case "search":
+		return runSearch(args[1:], stdout, time.Now())
+	case "mcp":
+		return runMCP(args[1:])
 	case "viz":
 		return runViz(args[1:], stdout)
 	case "-h", "-help", "--help", "help":
@@ -135,6 +148,86 @@ func runScan(args []string, stdout io.Writer, now time.Time) error {
 	scan.Write(stdout, entries)
 	fmt.Fprintf(stdout, "%d of %d concepts\n", len(entries), len(b.Concepts))
 	return nil
+}
+
+func runSearch(args []string, stdout io.Writer, now time.Time) error {
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	var opts search.Options
+	fs.IntVar(&opts.Limit, "limit", search.DefaultLimit, "the most hits to show")
+	fs.StringVar(&opts.Filter.Type, "type", "", "only concepts of this type, case-insensitive")
+	fs.StringVar(&opts.Filter.Tag, "tag", "", "only concepts with this tag, case-insensitive")
+	fs.BoolVar(&opts.Filter.Current, "current", false, "only stable and draft concepts")
+	fs.BoolVar(&opts.Filter.Stale, "stale", false, "only stale concepts")
+	fs.BoolVar(&opts.Filter.Deprecated, "deprecated", false, "only deprecated concepts")
+	fs.BoolVar(&opts.Filter.Unverified, "unverified", false, "only unverified concepts")
+	asJSON := fs.Bool("json", false, "write a JSON array of the hits")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() < 2 {
+		return errors.New("name a bundle directory and a query")
+	}
+	b, err := bundle.Load(fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	opts.Now = now
+	hits := search.New(b).Search(strings.Join(fs.Args()[1:], " "), opts)
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(hits)
+	}
+	search.Write(stdout, hits)
+	fmt.Fprintf(stdout, "%d hits in %d concepts\n", len(hits), len(b.Concepts))
+	return nil
+}
+
+func runMCP(args []string) error {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	root, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	found, ok := findBundle(wd, root)
+	if !ok {
+		return fmt.Errorf("no bundle directory at %s, from the working directory %s or a parent up to its repository root", root, wd)
+	}
+	return mcpserver.Run(context.Background(), found, version())
+}
+
+// findBundle resolves a bundle path for mcp. A client starts the server in a directory of its
+// choosing, such as a subdirectory of the repository, so a relative path that names no directory
+// there is tried in each parent in turn, up to the first that holds .git, as git finds its own
+// directory.
+func findBundle(wd, root string) (string, bool) {
+	isDir := func(p string) bool {
+		info, err := os.Stat(p)
+		return err == nil && info.IsDir()
+	}
+	if filepath.IsAbs(root) {
+		return root, isDir(root)
+	}
+	for dir := wd; ; dir = filepath.Dir(dir) {
+		if p := filepath.Join(dir, root); isDir(p) {
+			return p, true
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil || filepath.Dir(dir) == dir {
+			return "", false
+		}
+	}
+}
+
+// version returns the module version the build recorded, or "(devel)".
+func version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(devel)"
 }
 
 func runViz(args []string, stdout io.Writer) error {
