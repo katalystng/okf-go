@@ -1,15 +1,18 @@
 // Command okf-go works with Open Knowledge Format (OKF) v0.3 bundles.
 //
 //	okf-go check [-strict] [-skip-links types] <bundle>
+//	okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
 //	okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 //
 // check reports conformance errors and guidance warnings, and exits 1 on an error, or on a warning
-// with -strict. viz writes the bundle's graph page, by default to viz.html in the bundle; with
-// -check it writes nothing and exits 1 when the file differs from a fresh render.
+// with -strict. scan lists the bundle's concepts with their trust tier, status, and freshness,
+// narrowed by its filters. viz writes the bundle's graph page, by default to viz.html in the bundle;
+// with -check it writes nothing and exits 1 when the file differs from a fresh render.
 package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,14 +20,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/katalystng/okf-go/bundle"
 	"github.com/katalystng/okf-go/check"
+	"github.com/katalystng/okf-go/scan"
 	"github.com/katalystng/okf-go/viz"
 )
 
 const usage = `usage:
   okf-go check [-strict] [-skip-links types] <bundle>
+  okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
   okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 `
 
@@ -51,6 +57,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "check":
 		return runCheck(args[1:], stdout)
+	case "scan":
+		return runScan(args[1:], stdout, time.Now())
 	case "viz":
 		return runViz(args[1:], stdout)
 	case "-h", "-help", "--help", "help":
@@ -88,6 +96,44 @@ func runCheck(args []string, stdout io.Writer) error {
 	if errs > 0 || (*strict && warns > 0) {
 		return errFailed
 	}
+	return nil
+}
+
+func runScan(args []string, stdout io.Writer, now time.Time) error {
+	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	var f scan.Filter
+	fs.StringVar(&f.Type, "type", "", "only concepts of this type, case-insensitive")
+	fs.StringVar(&f.Tag, "tag", "", "only concepts with this tag, case-insensitive")
+	fs.StringVar(&f.Grep, "grep", "", "only concepts whose ID, title, description, or tags hold this text")
+	fs.BoolVar(&f.Current, "current", false, "only stable and draft concepts")
+	fs.BoolVar(&f.Stale, "stale", false, "only stale concepts")
+	fs.BoolVar(&f.Deprecated, "deprecated", false, "only deprecated concepts")
+	fs.BoolVar(&f.Unverified, "unverified", false, "only unverified concepts")
+	at := fs.String("now", "", "measure staleness at this RFC 3339 date-time or date (default the current time)")
+	asJSON := fs.Bool("json", false, "write a JSON array of the listed concepts")
+	root, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if *at != "" {
+		t, ok := bundle.ParseTime(*at)
+		if !ok {
+			return fmt.Errorf("-now %q is neither an RFC 3339 date-time with an offset nor a date", *at)
+		}
+		now = t
+	}
+	b, err := bundle.Load(root)
+	if err != nil {
+		return err
+	}
+	entries := scan.Run(b, f, now)
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(entries)
+	}
+	scan.Write(stdout, entries)
+	fmt.Fprintf(stdout, "%d of %d concepts\n", len(entries), len(b.Concepts))
 	return nil
 }
 

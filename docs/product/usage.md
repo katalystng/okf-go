@@ -7,6 +7,7 @@ tags:
 sources:
   - resource: /spec/check.md
   - resource: /spec/viz.md
+  - resource: /spec/scan.md
 attribution:
   derivation: original
   model: "claude-opus-5-5"
@@ -16,7 +17,7 @@ attribution:
 
 # Usage
 
-The commands implement [check](../spec/check.md) and [viz](../spec/viz.md).
+The commands implement [check](../spec/check.md), [scan](../spec/scan.md), and [viz](../spec/viz.md).
 
 ## Install as a Go tool
 
@@ -73,6 +74,32 @@ An error means the bundle fails OKF v0.3 conformance: frontmatter that does not 
 `README.md` without frontmatter, which is no concept, or a timestamp in neither RFC 3339 form. A bundle that declares `okf_version: "0.2"`, or no version, still resolves a bare path
 field such as `resource: intent/okf-go.md` from the bundle root; under `"0.3"` it resolves from the
 file's folder, so write it with a leading `/`.
+
+## scan
+
+```sh
+okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
+```
+
+scan lists a bundle's concepts before you open any of them. Each concept prints its ID, type, trust
+tier, status, and freshness, then its title and description:
+
+```text
+spec/sessions  [Specification]  unverified, draft, stale since 2026-01-01
+    Sessions: The session.
+product/orphan  [Note]  unverified, deprecated, superseded by product/engine
+    Orphan
+```
+
+The filters narrow the list and combine with AND. `-type` and `-tag` match case-insensitively,
+`-grep` finds text in the ID, title, description, and tags, and `-current`, `-stale`, `-deprecated`,
+and `-unverified` keep concepts in that state. `-now` measures staleness at another time, such as
+`-now 2027-01-01`, and `-json` writes a JSON array for a script or an agent. For example, to find
+the specs that need review:
+
+```sh
+okf-go scan -type Specification -stale docs
+```
 
 ## viz
 
