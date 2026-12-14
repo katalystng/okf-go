@@ -71,14 +71,15 @@ type Filter struct {
 func Run(b *bundle.Bundle, f Filter, now time.Time) []Entry {
 	entries := []Entry{}
 	for _, c := range b.Concepts {
-		if e := describe(b, c, now); f.match(e) {
+		if e := Describe(b, c, now); f.Match(e) {
 			entries = append(entries, e)
 		}
 	}
 	return entries
 }
 
-func describe(b *bundle.Bundle, c *bundle.Concept, now time.Time) Entry {
+// Describe returns the entry for one concept, with staleness measured at now.
+func Describe(b *bundle.Bundle, c *bundle.Concept, now time.Time) Entry {
 	e := Entry{
 		ID:           c.ID,
 		Path:         c.Path,
@@ -115,7 +116,8 @@ func describe(b *bundle.Bundle, c *bundle.Concept, now time.Time) Entry {
 	return e
 }
 
-func (f Filter) match(e Entry) bool {
+// Match reports whether the entry passes every set field of the filter.
+func (f Filter) Match(e Entry) bool {
 	switch {
 	case f.Type != "" && !strings.EqualFold(e.Type, f.Type):
 		return false

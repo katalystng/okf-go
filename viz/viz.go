@@ -140,52 +140,10 @@ func build(b *bundle.Bundle, opts Options) graph {
 	}
 	slices.Sort(g.Types)
 
-	seen := map[string]bool{}
-	addEdge := func(from, to, kind string) {
-		if to == from || b.Concept(to) == nil {
-			return
-		}
-		id := from + "__" + to
-		if seen[id] {
-			return
-		}
-		seen[id] = true
-		g.Edges = append(g.Edges, element{Data: map[string]any{"id": id, "source": from, "target": to, "kind": kind}})
-	}
-	for _, c := range b.Concepts {
-		for _, l := range c.Links {
-			if l.External() {
-				continue
-			}
-			if target := bundle.Resolve(c.Path, l.Target); !bundle.Outside(target) && strings.HasSuffix(target, ".md") {
-				addEdge(c.ID, strings.TrimSuffix(target, ".md"), "link")
-			}
-		}
-		// A path field that resolves to a concept is an edge too, per OKF v0.3 section 6.4.
-		for _, f := range c.PathFields() {
-			if id := conceptID(b, c, f.Value); id != "" {
-				kind := "path"
-				if strings.HasPrefix(f.Key, "sources[") {
-					kind = "source"
-				}
-				addEdge(c.ID, id, kind)
-			}
-		}
+	for _, e := range b.Edges() {
+		g.Edges = append(g.Edges, element{Data: map[string]any{"id": e.From + "__" + e.To, "source": e.From, "target": e.To, "kind": e.Kind}})
 	}
 	return g
-}
-
-// conceptID returns the ID of the concept a path field's value in c resolves to, or "".
-func conceptID(b *bundle.Bundle, c *bundle.Concept, value string) string {
-	t := b.ResolvePath(c.Path, value)
-	if !t.Exists || !strings.HasSuffix(t.Path, ".md") {
-		return ""
-	}
-	id := strings.TrimSuffix(t.Path, ".md")
-	if b.Concept(id) == nil {
-		return ""
-	}
-	return id
 }
 
 // sourceIDs returns, for each sources entry of c, the ID of the concept its resource names, or "".
@@ -195,7 +153,7 @@ func sourceIDs(b *bundle.Bundle, c *bundle.Concept) []string {
 	ids := make([]string, len(sources))
 	for i, s := range sources {
 		if r, ok := s["resource"].(string); ok && !strings.ContainsAny(r, " \t") {
-			ids[i] = conceptID(b, c, r)
+			ids[i] = b.ResolveConcept(c.Path, r)
 		}
 	}
 	return ids

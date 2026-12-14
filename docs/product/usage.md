@@ -8,6 +8,8 @@ sources:
   - resource: /spec/check.md
   - resource: /spec/viz.md
   - resource: /spec/scan.md
+  - resource: /spec/search.md
+  - resource: /spec/mcp.md
 attribution:
   derivation: original
   model: "claude-opus-5-5"
@@ -17,7 +19,7 @@ attribution:
 
 # Usage
 
-The commands implement [check](../spec/check.md), [scan](../spec/scan.md), and [viz](../spec/viz.md).
+The commands implement [check](../spec/check.md), [scan](../spec/scan.md), [search](../spec/search.md), [mcp](../spec/mcp.md), and [viz](../spec/viz.md).
 
 ## Install as a Go tool
 
@@ -99,6 +101,75 @@ the specs that need review:
 
 ```sh
 okf-go scan -type Specification -stale docs
+```
+
+## search
+
+```sh
+okf-go search [-limit n] [-type t] [-tag t] [-current] [-stale] [-deprecated] [-unverified] [-json] <bundle> <query>
+```
+
+search ranks a bundle's concepts for a query, best first, and shows each hit's signals, score, and
+the text around the match:
+
+```text
+$ okf-go search docs stale after
+spec/viz  [Specification]  unverified, stable  (1.69)
+    viz: The requirements for okf-go viz: the page a bundle renders as, and how a committed page stays current.
+    …A `stale_after` that fails to parse shows as malformed and stale, never fresh (section 5.5)…
+```
+
+A word in a title counts most, then one in the ID, description, or tags, then one in the body.
+Matching ignores case, and a plural finds its singular, so `specs` finds `spec`. Quote a phrase to
+require it as written: `okf-go search docs '"stale after"'`. A link's URL is not searched, only its
+text. The scan filters narrow the hits, and `-limit` sets how many show, 10 by default.
+
+## mcp
+
+```sh
+okf-go mcp <bundle>
+```
+
+mcp serves one bundle to an agent over the Model Context Protocol (MCP). The client starts
+`okf-go mcp` as a child process and calls three read-only tools:
+
+- `search`: ranks concepts for a query, as the search command does.
+- `get`: reads one concept by ID, with its frontmatter, body, signals, the concepts it links to,
+  and the concepts that link to it.
+- `scan`: lists concepts with the scan filters.
+
+The server tells the agent the bundle's title, description, and size when it connects. It notices
+an edited, added, or removed file on the next call, so it never needs a restart.
+
+A relative bundle path resolves from the directory the client starts the server in. When it names
+no directory there, mcp tries each parent in turn, up to the repository root, so `docs` finds the
+repository's bundle from any subdirectory.
+
+For Claude Code, commit a `.mcp.json` at the repository root, and everyone who opens the repository
+gets the server after approving it once:
+
+```json
+{
+  "mcpServers": {
+    "okf": {
+      "command": "okf-go",
+      "args": ["mcp", "docs"]
+    }
+  }
+}
+```
+
+The same entry from the command line is `claude mcp add --scope project okf -- okf-go mcp docs`.
+Claude Code names the tools `mcp__okf__search`, `mcp__okf__get`, and `mcp__okf__scan`, and the
+permission rule `mcp__okf` in `.claude/settings.json` allows all three without a prompt.
+
+For Codex, add the server to `~/.codex/config.toml`, or to `.codex/config.toml` in a trusted
+project:
+
+```toml
+[mcp_servers.okf]
+command = "okf-go"
+args = ["mcp", "docs"]
 ```
 
 ## viz
