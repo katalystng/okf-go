@@ -19,10 +19,25 @@
   </div>
   <div class="legend" id="legend"></div>
   <div class="controls">
-    <input id="search" type="search" placeholder="Search title / id / tag">
+    <input id="search" type="search" placeholder="Search title / id / tag / text">
+    <span id="match-count" class="muted"></span>
     <select id="filter-type">
       <option value="">All types</option>
     </select>
+    <select id="filter-status">
+      <option value="">All statuses</option>
+      <option value="stable">stable</option>
+      <option value="draft">draft</option>
+      <option value="deprecated">deprecated</option>
+      <option value="other">other</option>
+    </select>
+    <select id="filter-trust">
+      <option value="">All trust tiers</option>
+      <option value="unverified">unverified</option>
+      <option value="machine-confirmed">machine-confirmed</option>
+      <option value="human-reviewed">human-reviewed</option>
+    </select>
+    <label class="check"><input id="filter-stale" type="checkbox"> Stale only</label>
     <select id="layout">
       <option value="cose">cose (force)</option>
       <option value="concentric">concentric</option>

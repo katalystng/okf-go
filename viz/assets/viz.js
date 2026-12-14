@@ -3,7 +3,9 @@
 // days, and a stale_after that fails to parse reads as stale; relative and bundle-relative links
 // both open their concept; a source that names a concept draws a dashed edge and opens that concept,
 // and another path field that names one draws a dotted edge; nodes take their layer's color, with a
-// legend; summary and attribution show when present; mermaid code blocks render as diagrams.
+// legend; summary and attribution show when present; mermaid code blocks render as diagrams; search
+// covers body text, marking title and body hits apart and highlighting the match in the detail pane;
+// status, trust tier, and stale filters combine with the search, the type filter, and the legend.
 (function () {
   const bundle = window.BUNDLE;
   const now = Date.now();
@@ -37,7 +39,7 @@
     item.appendChild(document.createTextNode(layer.name));
     item.addEventListener("click", () => {
       activeLayer = activeLayer === layer.name ? "" : layer.name;
-      dimBy((n) => activeLayer && n.data("layer") !== activeLayer);
+      applyFilters();
     });
     legend.appendChild(item);
   }
@@ -131,6 +133,14 @@
         },
       },
       {
+        selector: "node.hit-title",
+        style: { "underlay-color": "#f59e0b", "underlay-opacity": 0.45, "underlay-padding": 8, "underlay-shape": "ellipse" },
+      },
+      {
+        selector: "node.hit-body",
+        style: { "underlay-color": "#f59e0b", "underlay-opacity": 0.18, "underlay-padding": 8, "underlay-shape": "ellipse" },
+      },
+      {
         selector: ".dim",
         style: { "opacity": 0.15 },
       },
@@ -153,37 +163,85 @@
     clearSelection();
   });
 
-  document.getElementById("search").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    if (!q) {
-      cy.elements().removeClass("dim");
-      return;
-    }
+  // The search and the filters combine with AND: a node that fails any of them dims. A search hit in
+  // the title, ID, or tags marks the node "hit-title"; a hit in the body alone marks it "hit-body".
+  const knownStatuses = ["stable", "draft", "deprecated"];
+  const headText = {};
+  const bodyText = {};
+  for (const n of bundle.nodes) {
+    const d = n.data;
+    headText[d.id] = [d.label || "", d.id, ...(d.tags || [])].join("\n").toLowerCase();
+    bodyText[d.id] = (bundle.bodies[d.id] || "").toLowerCase();
+  }
+  let query = "";
+
+  function applyFilters() {
+    query = document.getElementById("search").value.trim().toLowerCase();
+    const type = document.getElementById("filter-type").value;
+    const status = document.getElementById("filter-status").value;
+    const trust = document.getElementById("filter-trust").value;
+    const staleOnly = document.getElementById("filter-stale").checked;
+    let titleHits = 0;
+    let bodyHits = 0;
     cy.nodes().forEach((n) => {
       const d = n.data();
-      const hay =
-        (d.label || "").toLowerCase() + " " +
-        d.id.toLowerCase() + " " +
-        (d.tags || []).join(" ").toLowerCase();
-      n.toggleClass("dim", !hay.includes(q));
+      const s = d.status || "stable";
+      let keep =
+        (!type || d.type === type) &&
+        (!status || (status === "other" ? !knownStatuses.includes(s) : s === status)) &&
+        (!trust || (d.trust_tier || "unverified") === trust) &&
+        (!staleOnly || d.stale) &&
+        (!activeLayer || d.layer === activeLayer);
+      const inHead = Boolean(query) && headText[d.id].includes(query);
+      const inBody = Boolean(query) && !inHead && bodyText[d.id].includes(query);
+      if (query && !inHead && !inBody) keep = false;
+      n.toggleClass("dim", !keep);
+      n.toggleClass("hit-title", keep && inHead);
+      n.toggleClass("hit-body", keep && inBody);
+      if (keep && inHead) titleHits++;
+      if (keep && inBody) bodyHits++;
     });
-    cy.edges().forEach((edge) => {
-      const src = edge.source();
-      const tgt = edge.target();
-      edge.toggleClass("dim", src.hasClass("dim") || tgt.hasClass("dim"));
-    });
-  });
-
-  document.getElementById("filter-type").addEventListener("change", (e) => {
-    const t = e.target.value;
-    dimBy((n) => t && n.data("type") !== t);
-  });
-
-  function dimBy(hide) {
-    cy.nodes().forEach((n) => n.toggleClass("dim", Boolean(hide(n))));
     cy.edges().forEach((edge) => {
       edge.toggleClass("dim", edge.source().hasClass("dim") || edge.target().hasClass("dim"));
     });
+    document.getElementById("match-count").textContent = query
+      ? `${titleHits} in titles, ${bodyHits} in text`
+      : "";
+  }
+
+  document.getElementById("search").addEventListener("input", applyFilters);
+  for (const id of ["filter-type", "filter-status", "filter-trust", "filter-stale"]) {
+    document.getElementById(id).addEventListener("change", applyFilters);
+  }
+
+  // highlight wraps each case-insensitive occurrence of q in root's text in a mark element, through
+  // text nodes alone, so no markup is parsed. A diagram's source keeps its text unchanged.
+  function highlight(root, q) {
+    if (!q) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.parentElement.closest("code.language-mermaid") && t.nodeValue.toLowerCase().includes(q)) {
+        nodes.push(t);
+      }
+    }
+    for (const t of nodes) {
+      const text = t.nodeValue;
+      const lower = text.toLowerCase();
+      const frag = document.createDocumentFragment();
+      let from = 0;
+      for (let i = lower.indexOf(q); i !== -1; i = lower.indexOf(q, from)) {
+        frag.appendChild(document.createTextNode(text.slice(from, i)));
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(i, i + q.length);
+        frag.appendChild(mark);
+        from = i + q.length;
+      }
+      frag.appendChild(document.createTextNode(text.slice(from)));
+      t.replaceWith(frag);
+    }
+    const first = root.querySelector("mark");
+    if (first) first.scrollIntoView({ block: "center" });
   }
 
   function clearSelection() {
@@ -327,6 +385,7 @@
     const bodyEl = document.getElementById("detail-body");
     bodyEl.innerHTML = html;
     rewriteInternalLinks(bodyEl, conceptId);
+    highlight(bodyEl, query);
     renderDiagrams(bodyEl);
 
     const bl = backlinks[conceptId] || [];

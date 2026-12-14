@@ -5,7 +5,7 @@ Tools for [Open Knowledge Format](https://github.com/open-knowledge-format/open-
 - `okf-go check` checks a bundle for conformance and for the specification's guidance: frontmatter, links, index files, and the trust and lifecycle fields.
 - `okf-go viz` renders a bundle as one HTML page with a graph of its concepts and a detail pane, colored by top-level folder.
 
-![okf-go viz rendering this repository's own docs bundle: four concepts colored by layer, with the intent selected in the detail pane](assets/viz.png)
+![okf-go viz rendering this repository's own docs bundle: five concepts colored by layer, with the intent selected in the detail pane](assets/viz.png)
 
 ## Install
 

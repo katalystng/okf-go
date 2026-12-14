@@ -109,6 +109,8 @@ okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 
 The page defaults to `<bundle>/viz.html`. The name defaults to the bundle folder's name, or to its parent's name when the folder is `docs`.
 
+On the page, the search box finds text in a concept's title, ID, tags, and body. A strong amber halo marks a hit in the title, ID, or tags, and a faint one marks a hit in the body alone; the count beside the box gives both. Opening a concept while a search is active highlights the match in its text. The status, trust tier, and "Stale only" filters narrow the graph to drafts, unverified concepts, or concepts due for review, and they combine with the search, the type filter, and the legend.
+
 ## Wire into a repository
 
 A Makefile target regenerates the page, and the verify target checks both the bundle and the page:
