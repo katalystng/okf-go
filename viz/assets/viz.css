@@ -21,7 +21,9 @@ header {
 }
 .title strong { font-size: 16px; margin-right: 8px; }
 .muted { color: #64748b; font-size: 12px; }
-.controls { display: flex; gap: 8px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.controls label.check { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.controls label.check input { width: auto; padding: 0; }
 .controls input, .controls select, .controls button {
   font-size: 13px;
   padding: 5px 8px;
@@ -158,6 +160,7 @@ hr { border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }
 #detail-body th, #detail-body td {
   border: 1px solid #e2e8f0; padding: 4px 8px; font-size: 12px;
 }
+#detail-body mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 2px; }
 #detail-body a.internal { color: #2563eb; cursor: pointer; }
 #detail-body a.external { color: #2563eb; }
 
