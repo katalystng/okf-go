@@ -53,10 +53,11 @@ go install github.com/katalystng/okf-go/cmd/okf-go@latest
 
 ```sh
 okf-go check [-strict] [-skip-links types] <bundle>
+okf-go scan [-type t] [-tag t] [-grep text] [-current] [-stale] [-deprecated] [-unverified] [-now time] [-json] <bundle>
 okf-go viz [-o file] [-name name] [-layers a,b,c] [-check] <bundle>
 ```
 
-`okf-go viz -check` writes nothing and fails when the committed page differs from a fresh render, so CI can keep the page current. See [docs/product/usage.md](docs/product/usage.md) for wiring both into a Makefile.
+`okf-go scan` lists the concepts with their trust tier, status, and freshness, so a person or an agent can find what to open; its flags narrow the list. `okf-go viz -check` writes nothing and fails when the committed page differs from a fresh render, so CI can keep the page current. See [docs/product/usage.md](docs/product/usage.md) for wiring both into a Makefile.
 
 ## Docs
 
