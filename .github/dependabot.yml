@@ -1,6 +1,8 @@
 # Dependabot opens a PR when a pinned dependency has a newer release, once the release is two weeks
 # old. A module bump is titled deps, which the changelog lists; an Action bump is titled ci, which
-# the changelog hides.
+# the changelog hides. Minor and patch updates share one PR a week for each ecosystem, and a major
+# update opens its own. Each PR merges on its own through the merge queue, as
+# workflows/dependabot-auto-merge.yml sets out.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -11,6 +13,9 @@ updates:
       default-days: 14
     commit-message:
       prefix: deps
+    groups:
+      gomod-minor-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
@@ -20,3 +25,6 @@ updates:
       default-days: 14
     commit-message:
       prefix: ci
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
