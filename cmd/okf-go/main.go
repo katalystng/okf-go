@@ -240,7 +240,7 @@ func version() string {
 func runViz(args []string, stdout, stderr io.Writer) error {
 	fs := newFlagSet("viz")
 	out := fs.String("o", "", "the page to write (default <bundle>/viz.html)")
-	name := fs.String("name", "", "the bundle's display name (default the folder's name)")
+	name := fs.String("name", "", "the bundle's display name (default the folder's name, or its parent's name when the folder is docs)")
 	layers := fs.String("layers", "", "the top-level folders in color order, comma-separated")
 	verify := fs.Bool("check", false, "write nothing, and fail when the page is out of date")
 	root, err := parse(fs, args, stdout, stderr)
